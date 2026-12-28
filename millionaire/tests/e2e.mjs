@@ -127,7 +127,12 @@ T['الإعدادات تُحفظ وتعمل'] = async () => {
   await p.waitForFunction(async () => { const s = new Map((await __app.store.db.all('settings')).map((x) => [x.k, x.v])); return s.get('timer') === 30 && s.get('music') === 0.25 && s.get('mute') && s.get('lifelines')?.phone === false; }); await p.reload(); await p.click('#enter'); assert.deepEqual(await p.evaluate(async () => { const { settings: s } = __app.store; return [s.mute, s.lifelines.phone, s.timer, s.music]; }), [true, false, 30, 0.25]);
   await p.click('#start'); await p.click('#go'); await ready(p); assert.equal(await p.locator('#aid-phone').count(), 0); assert.ok(await p.isVisible('.clock')); return p;
 };
-T['الموسيقى تعمل وتتصاعد'] = async () => { const p = await open(); await boot(p); await p.click('#start'); await p.click('#go'); await ready(p); await p.waitForFunction(() => __app.audioState().music === 'bed1'); for (let i = 0; i < 4; i++) { await answer(p); await next(p); } await ready(p); await p.waitForFunction(() => __app.audioState().music === 'bed2'); return p; };
+// الموسيقى تصمت مع الآيات عمداً، فالتصاعد يُقاس في النمط الرياضي
+T['الموسيقى تصمت مع الآيات'] = async () => {
+  const p = await open(); await boot(p); await p.evaluate(() => { const a = __app.app; a.questions = a.questions.filter((q) => q.kind === 'verse'); });
+  await start(p, 'classic'); await p.click('#go'); await ready(p); await p.waitForTimeout(500); const a = await p.evaluate(() => __app.audioState()); assert.deepEqual([a.music, a.amb], [null, 'murmur']); return p;
+};
+T['الموسيقى تعمل وتتصاعد'] = async () => { const p = await open(); await boot(p); await start(p, 'sport'); await ready(p); await p.waitForFunction(() => __app.audioState().music === 'bed1'); for (let i = 0; i < 4; i++) { await answer(p); await next(p); } await ready(p); await p.waitForFunction(() => __app.audioState().music === 'bed2'); return p; };
 /* المقدّم: مرة بنطق المتصفح ومرة بجسر أندرويد. الأصوات بديلة تسجّل ما قيل */
 const FAKE = {
   متصفح: () => { window.said = []; let cur; const vs = [{ lang: 'en-US', name: 'E', voiceURI: 'e' }, { lang: 'ar-SA', name: 'A', voiceURI: 'a1', localService: true }, { lang: 'ar-DZ', name: 'D', voiceURI: 'a2', localService: true }];
