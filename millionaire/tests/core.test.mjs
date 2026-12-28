@@ -117,3 +117,12 @@ test('المقدّم: نطق الأرقام والرموز، والآيات لا
   const v = { text: 'س؟', options: ['1', '2', '3', '4'], removed: [0, 2] }; assert.deepEqual(readQuestion(v), ['س؟', 'باء: 2', 'دال: 4']); assert.equal(readQuestion(v, false).length, 1);
   assert.equal(ordinal(20), 'السؤال العشرون'); assert.equal(ordinal(21), 'السؤال رقم 21'); assert.equal(amount(100, 'دج'), '100 دينار جزائري');
 });
+
+test('كل الأيقونات مرسومة وليست فارغة', async () => {
+  const zlib = await import('node:zlib'), root = new URL('..', import.meta.url), res = 'android/app/src/main/res/';
+  const files = ['web/icons/icon-192.png', 'web/icons/icon-512.png', 'web/icons/maskable-512.png', 'desktop/icon.png', 'android/app/src/tv/res/drawable-xhdpi/banner.png', res + 'drawable-xxhdpi/ic_fg.png', ...['m', 'h', 'xh', 'xxh', 'xxxh'].map((d) => `${res}mipmap-${d}dpi/ic_launcher.png`)];
+  for (const f of files) {
+    const b = fs.readFileSync(new URL(f, root)), idat = []; for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i); if (b.toString('latin1', i + 4, i + 8) === 'IDAT') idat.push(b.subarray(i + 8, i + 8 + n)); i += n + 12; }
+    const raw = zlib.inflateSync(Buffer.concat(idat)); assert.ok(raw.filter((x) => x > 8).length > raw.length * 0.02, f);
+  }
+});

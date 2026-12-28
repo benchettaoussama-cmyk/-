@@ -13,13 +13,14 @@ icon('web/icons/icon-192.png', 192, 0.94, false); icon('web/icons/icon-512.png',
 icon('desktop/icon.png', 512, 0.94, false);
 for (const [d, s] of [['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192]]) icon(`android/app/src/main/res/mipmap-${d}/ic_launcher.png`, s, 0.96, false);
 icon('android/app/src/main/res/drawable-xxhdpi/ic_fg.png', 324, 0.56, false);
-jobs.push(['android/app/src/tv/res/drawable-xhdpi/banner.png', 320, 180, `<div class="b bg" style="width:320px;height:180px;grid-auto-flow:column;gap:14px;direction:rtl"><div class="L" style="--s:118px"></div><div style="text-align:center"><b style="font-size:42px;color:#f4c55a;line-height:1.2">المليونير</b><br><span style="font-size:20px">تحدي المعرفة</span></div></div>`]);
-const b = await chromium.launch(), p = await b.newPage();
+jobs.push(['android/app/src/tv/res/drawable-xhdpi/banner.png', 320, 180, `<div class="b bg" style="width:320px;height:180px;grid-auto-flow:column;gap:14px;direction:rtl"><div class="L" style="--s:118px"></div><div style="text-align:center"><b style="font-size:42px;color:#f4c55a;line-height:1.2">المليونير</b><br><span style="font:600 20px 'IBM Plex Sans Arabic'">تحدي المعرفة</span></div></div>`]);
+const b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', (e) => { throw e; });
 for (const [file, w, h, html] of jobs) {
   await p.setViewportSize({ width: w, height: h });
-  await p.setContent(`<style>${css} .L svg{width:var(--s);height:var(--s)}</style>${html}<script>${src};document.querySelectorAll('.L').forEach(e=>e.append(logo()))</script>`);
+  await p.setContent(`<style>${css} .L svg{width:var(--s);height:var(--s)}</style>${html}<script>{${src};document.querySelectorAll('.L').forEach(e=>e.append(logo()))}</script>`);
   await p.evaluate(() => document.fonts.load('700 34px "Reem Kufi"', '؟').then(() => document.fonts.ready));
   fs.mkdirSync(path.dirname(path.join(ROOT, file)), { recursive: true });
+  if (!(await p.evaluate(() => document.querySelector('.L svg')?.getBoundingClientRect().width))) throw new Error('شعار فارغ: ' + file);
   await p.screenshot({ path: path.join(ROOT, file), omitBackground: true });
 }
 await b.close(); console.log(jobs.length, 'أيقونة');
