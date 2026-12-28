@@ -1,1 +1,108 @@
+name: المليونير
+on:
+  push: { branches: [main, 'claude/**'] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+defaults: { run: { shell: bash, working-directory: millionaire } }
 
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node --test tests/*.test.mjs
+      - name: ملفات العمل دون إنترنت محدّثة
+        run: node tools/pwa.mjs && git diff --exit-code web/sw.js
+      - name: اختبار المتصفح
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" JOBS=4 node tests/e2e.mjs
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - name: بناء نسختي الهاتف والتلفاز
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"; export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"; fi
+          cd android && gradle --no-daemon assembleRelease
+          mkdir -p "$RUNNER_TEMP/out"
+          cp app/build/outputs/apk/phone/release/*.apk "$RUNNER_TEMP/out/Millionaire-Phone.apk"
+          cp app/build/outputs/apk/tv/release/*.apk "$RUNNER_TEMP/out/Millionaire-TV.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: '${{ runner.temp }}/out/*.apk', if-no-files-found: error }
+
+  android-run:
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: millionaire/apk }
+      - name: تفعيل تسريع المحاكي
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: تشغيل التطبيقين على محاكي أندرويد
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, working-directory: millionaire, script: bash tests/android.sh apk }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-screens, path: millionaire/apk/*.png }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: بناء EXE وتشغيله
+        run: |
+          cd desktop && npm ci --no-audit --no-fund && npm run build
+          "./dist/win-unpacked/Millionaire Arabic.exe" "--smoke=$(cygpath -w "$PWD/dist/smoke.png")"
+          cat dist/smoke.png.json
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: 'millionaire/desktop/dist/Millionaire-*.exe', if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-screen, path: millionaire/desktop/dist/smoke.png* }
+
+  pages:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: millionaire/web }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, android-run, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: millionaire/files, pattern: '{android,windows}', merge-multiple: true }
+      - name: نشر ملفات التحميل
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: gh release create "v1.0.${{ github.run_number }}" files/* --target "$GITHUB_SHA" --title "المليونير – تحدي المعرفة 1.0.${{ github.run_number }}" --notes "Millionaire-Phone.apk للهاتف، Millionaire-TV.apk للتلفاز، Millionaire-Setup.exe لويندوز." --latest

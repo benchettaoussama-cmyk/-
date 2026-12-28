@@ -10,3 +10,4 @@ test-results/
 playwright-report/
 tools/audio/wav/
 *.keystore
+tools/audio/__pycache__/

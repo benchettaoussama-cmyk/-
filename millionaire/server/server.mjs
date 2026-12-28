@@ -145,7 +145,7 @@ export function createApp({ db: file = ':memory:', adminPassword, log = () => {}
     'GET /api/admin/players': (req) => { admin(req); return q('SELECT u.id, u.name, u.avatar, u.blocked, u.created_at createdAt, COUNT(s.id) rounds, COALESCE(MAX(s.prize),0) prize, COALESCE(SUM(s.points),0) points FROM users u LEFT JOIN results s ON s.user_id=u.id GROUP BY u.id ORDER BY points DESC').all(); },
     'PATCH /api/admin/players': (req, b) => { admin(req); q('UPDATE users SET blocked=? WHERE id=?').run(b.blocked ? 1 : 0, b.id); return { ok: true }; },
     'DELETE /api/admin/players': (req, b) => { admin(req); q('DELETE FROM users WHERE id=?').run(b.id); return { ok: true }; },
-    'GET /api/admin/stats': (req) => { admin(req); return { answers: q('SELECT question_id id, SUM(correct) right, SUM(1-correct) wrong FROM result_answers GROUP BY question_id').all(), lifelines: q('SELECT kind, COUNT(*) n FROM lifeline_uses GROUP BY kind').all(), rounds: q('SELECT mode, COUNT(*) n FROM rounds GROUP BY mode').all() }; },
+    'GET /api/admin/stats': (req) => { admin(req); return { answers: q('SELECT question_id id, SUM(correct) "right", SUM(1-correct) "wrong" FROM result_answers GROUP BY question_id').all(), lifelines: q('SELECT kind, COUNT(*) n FROM lifeline_uses GROUP BY kind').all(), rounds: q('SELECT mode, COUNT(*) n FROM rounds GROUP BY mode').all() }; },
   };
 
   const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', webmanifest: 'application/manifest+json', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', mp3: 'audio/mpeg' };

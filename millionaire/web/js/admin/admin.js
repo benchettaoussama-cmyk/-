@@ -14,7 +14,7 @@ const root = $('#app'), STATUS = { verified: 'موثّق من مصدر', curated
 const toast = (m, err) => { const e = h('div', { class: 'toast' + (err ? ' err' : ''), role: 'status' }, m); (document.querySelector('dialog[open]') ?? document.body).append(e); setTimeout(() => e.remove(), 3500); };
 const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.error(e); if (e.status === 401 && sync.online() && token) { logout(); } toast(e.message, true); } };
 const btn = (label, fn, cls = '') => h('button', { type: 'button', class: 'btn ' + cls, onclick: guard(fn) }, label);
-const download = (name, text, type) => { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const download = (name, text, type) => { if (window.NATIVE?.save) return NATIVE.save(name, type, text); const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 const catName = (id) => C.find((c) => c.id === id)?.name ?? id;
 const reload = async () => { [Q, C] = await Promise.all([store.questions(), store.categories()]); };
 const table = (heads, rows) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map((x) => h('th', { scope: 'col' }, x)))), h('tbody', {}, rows)));
@@ -122,9 +122,15 @@ const VIEWS = {
   io() {
     const out = h('div', { class: 'msgs' }), file = h('input', { type: 'file', accept: '.csv,.json,text/csv,application/json', 'aria-label': 'ملف الأسئلة' });
     file.onchange = guard(async () => {
-      const f = file.files[0]; if (!f) return; const list = fromFile(f.name, await f.text(), C), fps = new Map(Q.map((q) => [q.fp, q.id])), ok = [], bad = []; const I = index(); let near = 0;
-      list.forEach((q, i) => { const e = store.validate(q, C); if (!e.length) { const fp = fingerprint(q.q, q.image), o = fps.get(fp); if (o && o !== q.id) e.push('مكرر'); else { fps.set(fp, q.id ?? 'x' + i); if (I.similar(q.q, q.a[0], { image: q.image ?? '', exclude: q.id }).length) { q.status = 'review'; near++; } } } if (e.length) bad.push([i + 1, q.q, e.join('، ')]); else ok.push(q); }); file.value = '';
-      out.replaceChildren(h('p', {}, `${money(ok.length)} سؤال صالح، ${money(bad.length)} مرفوض${near ? `، و${near} تشبه أسئلة موجودة فستنتظر المراجعة` : ''}.`), ok.length ? btn(`استيراد ${money(ok.length)} سؤال`, async (e) => { e.target.disabled = true; await store.saveQuestions(ok); await reload(); ix = null; out.replaceChildren(h('p', { class: 'good' }, `استُورد ${money(ok.length)} سؤال.`)); }, 'main') : '', bad.length ? table(['السطر', 'السؤال', 'السبب'], bad.slice(0, 100).map((b) => tr(...b))) : '');
+      const f = file.files[0]; if (!f) return; const list = fromFile(f.name, await f.text(), C), fps = new Map(Q.map((q) => [q.fp, q.id])), byId = new Map(Q.map((q) => [q.id, q])), ok = [], bad = []; const I = index(); let near = 0, same = 0;
+      list.forEach((x, i) => {
+        // السؤال الموجود يُدمج مع أصله، فلا تضيع صورته ووسومه التي لا يحملها CSV
+        const old = byId.get(x.id), q = old ? { ...old, ...Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) } : x, e = store.validate(q, C);
+        if (old && ['cat', 'level', 'q', 'e', 'src', 'status'].every((k) => (q[k] ?? '') === (old[k] ?? '')) && q.a.join('\n') === old.a.join('\n')) return same++;
+        if (!e.length) { const fp = fingerprint(q.q, q.image), o = fps.get(fp); if (o && o !== q.id) e.push('مكرر'); else { fps.set(fp, q.id ?? 'x' + i); if (!old && I.similar(q.q, q.a[0], { image: q.image ?? '' }).length) { q.status = 'review'; near++; } } }
+        if (e.length) bad.push([i + 1, q.q, e.join('، ')]); else ok.push(q);
+      }); file.value = '';
+      out.replaceChildren(h('p', {}, `${money(ok.length)} سؤال صالح، ${money(bad.length)} مرفوض${same ? `، ${money(same)} دون تغيير` : ''}${near ? `، و${near} تشبه أسئلة موجودة فستنتظر المراجعة` : ''}.`), ok.length ? btn(`استيراد ${money(ok.length)} سؤال`, async (e) => { e.target.disabled = true; await store.saveQuestions(ok); await reload(); ix = null; out.replaceChildren(h('p', { class: 'good' }, `استُورد ${money(ok.length)} سؤال.`)); }, 'main') : '', bad.length ? table(['السطر', 'السؤال', 'السبب'], bad.slice(0, 100).map((b) => tr(...b))) : '');
     });
     const publish = sync.online() ? btn('نشر التعديلات لكل اللاعبين', async () => { const o = await store.buildOverlay(); await sync.call('PUT', '/admin/overlay', o, token); await store.setMeta('overlayVersion', o.version); toast('نُشرت التعديلات'); }, 'main') : btn('تنزيل overlay.json', async () => download('overlay.json', JSON.stringify(await store.buildOverlay(), null, 1), 'application/json'), 'main');
     return [h('div', { class: 'card' }, h('h3', {}, 'استيراد'), h('p', { class: 'dim' }, 'CSV أو JSON. الأعمدة: cat, level, question, correct, wrong1, wrong2, wrong3, explanation, source, status. يُقبل اسم التصنيف العربي أو معرفه.'), h('div', { class: 'bar' }, file, btn('تنزيل نموذج CSV', () => download('نموذج.csv', toCSV([{ id: '', cat: C[0].name, level: 1, q: 'اكتب السؤال هنا؟', a: ['الجواب الصحيح', 'خطأ 1', 'خطأ 2', 'خطأ 3'], e: 'الشرح', src: 'المصدر', status: 'review' }]), 'text/csv'))), out),

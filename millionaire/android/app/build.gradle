@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dz.benchetta.millionaire'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dz.benchetta.millionaire'
+        minSdk 23
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
+        versionName '1.0.0'
+    }
+    flavorDimensions = ['device']
+    productFlavors {
+        phone { dimension 'device' }
+        tv { dimension 'device'; applicationIdSuffix '.tv' }
+    }
+    // مفتاح النشر يُمرَّر من البيئة ولا يُحفظ في المستودع؛ بدونه يُستعمل مفتاح التجربة
+    signingConfigs {
+        release {
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    androidResources { noCompress 'mp3', 'webp' }
+}
+
+// اللعبة نفسها: نسخة من مجلد web داخل التطبيق، فيعمل دون إنترنت من أول تشغيل
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from('../../web') { exclude 'sw.js', 'tv/**', 'phone/**' }
+    into layout.buildDirectory.dir('web/www')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('web'))
+tasks.named('preBuild') { dependsOn copyWeb }

@@ -55,7 +55,7 @@ export function setup({ mode }) {
     people.replaceChildren(...ps.map((p) => { const i = group.findIndex((g) => g.id === p.id); return h('button', { class: 'person', 'aria-pressed': String(i >= 0), onclick: tap(() => { if (i >= 0) group.splice(i, 1); else if (group.length < 6) group.push(p); else return toast(t('ستة لاعبين كحد أقصى')); drawPeople().then(() => $$('.person', people)[ps.indexOf(p)]?.focus()); }) }, h('i', {}, p.avatar), h('b', {}, p.name), i >= 0 && h('em', {}, i + 1)); }),
       h('button', { class: 'person add', onclick: tap(() => editPlayer().then((p) => { if (p) { if (group.length < 6) group.push(p); drawPeople(); } })) }, icon('plus'), h('b', {}, t('لاعب جديد')))); upd();
   }
-  const s = page(t(m.name), m.multi && h('section', {}, h('h2', {}, t('المتسابقون بالترتيب')), people), h('section', {}, h('h2', {}, t('التصنيف')), grid), h('section', {}, h('h2', {}, t('مستوى الصعوبة')), levels), h('div', { class: 'gobar' }, count, go));
+  const s = page(t(m.name), m.multi && h('section', {}, h('h2', {}, t('المتسابقون بالترتيب')), people), h('section', {}, h('h2', {}, t('مستوى الصعوبة')), levels), h('section', {}, h('h2', {}, t('التصنيف')), grid), h('div', { class: 'gobar' }, count, go));
   if (m.multi) drawPeople(); upd(); return s;
 }
 

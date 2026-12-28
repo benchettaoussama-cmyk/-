@@ -19,7 +19,7 @@ function move(dir) {
     // المسافة الجانبية بين الحواف لا المراكز، حتى لا تظلم الأزرار العريضة
     const side = horiz ? Math.max(0, B.top - A.bottom, A.top - B.bottom) : Math.max(0, B.left - A.right, A.left - B.right);
     const edge = Math.max(0, horiz ? (dir === 'left' ? A.left - B.right : B.left - A.right) : (dir === 'up' ? A.top - B.bottom : B.top - A.bottom));
-    const s = edge + side * 4 + Math.abs(horiz ? dy : dx) * 0.15 + main * 0.05;
+    const s = edge + side * 4 + Math.abs(horiz ? dy : dx) * 0.15 + main * 0.05 + (side ? 400 : 0); // ما يحاذي العنصر الحالي أولى
     if (s < score) { score = s; best = e; }
   }
   best?.focus({ preventScroll: true }); best?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });

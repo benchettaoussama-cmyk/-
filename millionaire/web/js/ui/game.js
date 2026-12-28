@@ -201,7 +201,7 @@ export function gameScreen(game, cats, { onOver }) {
       if (s().phase === 'question') return present();
       draw(); if (s().phase === 'locked') reveal(); else { busy = false; $('#next')?.focus(); }
     },
-    back: askQuit,
+    back: askQuit, paint: draw, get busy() { return busy; },
     key(e) {
       const i = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3, 'أ': 0, 'ش': 0, 'ب': 1, 'لا': 1, 'ج': 2, 'ؤ': 2, 'د': 3, 'ي': 3 }[e.key.toLowerCase?.()];
       if (i === undefined || topModal()) return false; pick(i); return true;

@@ -1,0 +1,19 @@
+{
+  "name": "millionaire-desktop",
+  "productName": "Millionaire Arabic",
+  "version": "1.0.0",
+  "description": "المليونير – تحدي المعرفة",
+  "author": "BENCHETTA OUSSAMA MAHDI",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "build": "electron-builder --win --publish never" },
+  "devDependencies": { "electron": "^38.0.0", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "dz.benchetta.millionaire",
+    "files": ["main.js", "preload.js", "icon.png"],
+    "extraResources": [{ "from": "../web", "to": "web", "filter": ["**/*", "!sw.js"] }],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }], "icon": "icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Millionaire-Setup-${version}.${ext}" },
+    "portable": { "artifactName": "Millionaire-Portable-${version}.${ext}" }
+  }
+}
