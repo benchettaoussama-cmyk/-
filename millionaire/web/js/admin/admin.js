@@ -93,7 +93,7 @@ const VIEWS = {
   async stats() {
     const [res, use, qs, ov] = await Promise.all([store.results(), store.db.all('lifelineUses'), store.db.all('qstats'), sync.online() ? sync.call('GET', '/admin/stats', undefined, token) : null]);
     const stat = (n, v) => h('div', { class: 'card stat' }, h('span', { class: 'dim' }, n), h('b', {}, v)), ans = ov?.answers ?? qs, R = ans.reduce((s, x) => s + x.right, 0), W = ans.reduce((s, x) => s + x.wrong, 0), byId = new Map(Q.map((q) => [q.id, q])), max = Math.max(...C.map((c) => Q.filter((q) => q.cat === c.id).length));
-    const rounds = ov ? ov.rounds.reduce((s, x) => s + x.n, 0) : new Set(res.map((r) => r.roundId)).size, life = (k) => (ov ? ov.lifelines.find((x) => x.kind === k)?.n ?? 0 : use.filter((u) => u.kind === k).length), perCat = {}; for (const a of ans) { const c = byId.get(a.id)?.cat; if (c) { (perCat[c] ??= [0, 0])[0] += a.right; perCat[c][1] += a.wrong; } }
+    const rounds = ov ? ov.rounds.reduce((s, x) => s + x.n, 0) : new Set(res.map((r) => r.roundId)).size, life = (k) => (ov ? ov.lifelines.find((x) => x.kind === k)?.n ?? 0 : use.filter((u) => u.kind === k).length), perCat = {}; for (const a of ans) { const c = byId.get(a.id)?.cat; if (c) { (perCat[c] = perCat[c] ?? [0, 0])[0] += a.right; perCat[c][1] += a.wrong; } }
     const hard = ans.filter((a) => a.right + a.wrong >= 3 && byId.has(a.id)).sort((a, b) => b.wrong / (b.right + b.wrong) - a.wrong / (a.right + a.wrong)).slice(0, 10);
     return [h('p', { class: 'dim' }, ov ? 'أرقام كل اللاعبين على الخادم' : 'أرقام هذا الجهاز'), h('div', { class: 'stats' }, stat('الأسئلة', money(Q.length)), stat('قيد المراجعة', money(Q.filter((q) => q.status === 'review').length)), stat('الجولات', money(rounds)), stat('إجابات صحيحة', money(R)), stat('إجابات خاطئة', money(W)), stat('نسبة الصحة', R + W ? Math.round((R / (R + W)) * 100) + '%' : '–')),
       h('div', { class: 'card' }, h('h3', {}, 'الأسئلة حسب التصنيف والصعوبة'), table(['التصنيف', ...LEVELS.slice(1), 'المجموع', 'الحصة', 'صحيح', 'خاطئ'], C.map((c) => { const l = Q.filter((q) => q.cat === c.id); return tr(c.name, ...[1, 2, 3, 4, 5].map((n) => h('td', { class: 'num' }, l.filter((q) => q.level === n).length)), h('td', { class: 'num' }, money(l.length)), h('div', { class: 'meter' }, h('i', { style: { width: (l.length / max) * 100 + '%' } })), h('td', { class: 'num' }, perCat[c.id]?.[0] ?? 0), h('td', { class: 'num' }, perCat[c.id]?.[1] ?? 0)); }))),
@@ -103,7 +103,7 @@ const VIEWS = {
   questions: () => listing(() => Q),
   review: () => [h('p', { class: 'dim' }, 'الأسئلة المضافة أو المستوردة تنتظر هنا حتى تراجعها. لا تظهر في اللعب إلا بعد اعتمادها.'), ...listing(() => Q.filter((q) => q.status === 'review'), { filters: false })],
   async dups() {
-    const groups = [], by = {}; for (const q of Q) (by[q.fp] ??= []).push(q); for (const g of Object.values(by)) if (g.length > 1) groups.push(['بصمة مطابقة', g]);
+    const groups = [], by = {}; for (const q of Q) (by[q.fp] = by[q.fp] ?? []).push(q); for (const g of Object.values(by)) if (g.length > 1) groups.push(['بصمة مطابقة', g]);
     const near = h('div', {}), draw = () => go('dups'), show = (l) => l.map(([why, g]) => h('div', { class: 'card' }, h('h3', {}, why), table(HEAD, g.map((q) => row(q, draw)))));
     const scan = btn('فحص إعادة الصياغة', async () => { // كل سؤال محرر أو مضاف مقابل البنك كله
       scan.disabled = true; near.replaceChildren(h('p', { class: 'dim' }, 'جارٍ الفحص…')); await new Promise((r) => setTimeout(r, 30));

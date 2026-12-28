@@ -15,7 +15,7 @@ export const SCHEMA = {
 };
 let dbp;
 export function open(name = 'millionaire') {
-  return dbp ??= new Promise((ok, no) => {
+  return dbp = dbp ?? new Promise((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => {
       for (const [s, d] of Object.entries(SCHEMA)) {

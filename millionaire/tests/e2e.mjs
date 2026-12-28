@@ -41,6 +41,11 @@ const results = (p) => p.evaluate(() => __app.store.results());
 const finish = async (p) => { await next(p); await p.waitForSelector('.cheque'); await p.waitForFunction(async () => (await __app.store.results()).length > 0); };
 
 const T = {};
+/* تلفاز بمتصفح قديم: ننزع ما لا يعرفه، فيجب أن يكمله compat.js */
+T['متصفح قديم'] = async () => {
+  const p = await open({ init: () => { for (const [o, ks] of [[Array.prototype, ['at', 'findLast', 'toSorted', 'toReversed']], [String.prototype, ['at', 'replaceAll']], [Element.prototype, ['replaceChildren']], [Document.prototype, ['replaceChildren']], [Crypto.prototype, ['randomUUID']], [AbortSignal, ['timeout']], [Object, ['hasOwn', 'groupBy']]]) for (const k of ks) delete o[k]; } });
+  await boot(p); await start(p, 'classic'); await p.click('#go'); await answer(p); await next(p); await answer(p, false); await finish(p); await boot(p, S + 'admin/../'); return p;
+};
 /* الأنماط العشرة: جولة فوز كاملة */
 for (const mode of ['classic', 'speed', 'algeria', 'religion', 'sport', 'genius', 'daily', 'monthly']) T['نمط ' + mode] = async () => {
   const p = await open(); await boot(p); await start(p, mode); if (['classic', 'speed'].includes(mode)) await p.click('#go');

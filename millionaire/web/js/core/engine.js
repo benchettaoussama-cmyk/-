@@ -23,7 +23,7 @@ export class Picker {
       if (!all.length) continue;
       const unseen = fresh ? all.filter((q) => !this.seen.has(q.id)) : all;
       const groups = {};
-      for (const q of unseen.length ? unseen : all) ((groups[q.cat] ??= {})[q.fact?.split(':')[0] ?? 'admin'] ??= []).push(q);
+      for (const q of unseen.length ? unseen : all) { const g = (groups[q.cat] = groups[q.cat] ?? {}), k = q.fact?.split(':')[0] ?? 'admin'; (g[k] = g[k] ?? []).push(q); }
       const fam = groups[weighted(rng, Object.keys(groups).sort(), () => 1)];
       const list = fam[weighted(rng, Object.keys(fam).sort(), (k) => Math.min(8, Math.sqrt(fam[k].length)))];
       return list[Math.floor(rng() * list.length)];
@@ -47,7 +47,7 @@ export class Game {
       lifelines: Object.fromEntries(['fifty', 'audience', 'phone', 'swap'].map((k) => [k, lifelines[k] !== false])),
       ladder: m.endless ? null : ladder, players: (m.multi ? players : players.slice(0, 1)).map(newPlayer), turn: 0, usedIds: [], cur: null, phase: 'question',
     }, picker);
-    g.#draw();
+    g._draw();
     return g;
   }
 
@@ -57,10 +57,10 @@ export class Game {
   get question() { return this.picker.get(this.s.cur.qid); }
   get isLast() { return this.player.pos === this.total - 1; }
 
-  #rng(tag) { return this.s.seed ? seeded(`${this.s.seed}:${tag}:${this.s.usedIds.length}`) : secure; }
+  _rng(tag) { return this.s.seed ? seeded(`${this.s.seed}:${tag}:${this.s.usedIds.length}`) : secure; }
 
-  #draw(level = levelFor(this.s.mode, this.player.pos, this.total, this.s.level)) {
-    const rng = this.#rng('draw');
+  _draw(level = levelFor(this.s.mode, this.player.pos, this.total, this.s.level)) {
+    const rng = this._rng('draw');
     const q = this.picker.pick({ rng, level, filter: this.mode.filter, cats: this.s.cats, exclude: new Set(this.s.usedIds), fresh: !this.s.seed });
     if (!q) return false;
     this.s.usedIds.push(q.id);
@@ -98,7 +98,7 @@ export class Game {
   /** يستعمل مساعدة مرة واحدة في الجولة. */
   use(id, arg) {
     if (!this.canUse(id)) return null;
-    const { cur } = this.s, q = this.question, correct = cur.perm.indexOf(0), rng = this.#rng(id);
+    const { cur } = this.s, q = this.question, correct = cur.perm.indexOf(0), rng = this._rng(id);
     const open = [0, 1, 2, 3].filter((i) => !cur.removed.includes(i));
     let out;
     if (id === 'fifty') { out = cur.removed = aid.fifty(rng, correct); cur.picked = null; }
@@ -107,7 +107,7 @@ export class Game {
     else if (id === 'swap') {
       const old = this.s.cur;
       this.player.used.swap = true;
-      if (!this.#draw(q.level)) { this.s.cur = old; this.player.used.swap = false; return null; }
+      if (!this._draw(q.level)) { this.s.cur = old; this.player.used.swap = false; return null; }
       this.s.cur.aids = [...old.aids, 'swap'];
       this.player.log.push({ q: old.qid, skipped: true });
       return this.view();
@@ -169,7 +169,7 @@ export class Game {
       const i = (this.s.turn + k) % n;
       if (this.s.players[i].status !== 'playing') continue;
       this.s.turn = i;
-      if (this.#draw()) return true;
+      if (this._draw()) return true;
       this.s.players.forEach((p) => { if (p.status === 'playing') p.status = 'won'; }); // نفد البنك
       break;
     }

@@ -78,12 +78,12 @@ export function validate(q, cats) {
   return e;
 }
 export async function saveQuestion(q) {
-  const c = clean(q); c.id ||= 'a' + hash(c.q + c.image + Date.now()); c.origin ??= 'admin';
+  const c = clean(q); c.id = c.id || 'a' + hash(c.q + c.image + Date.now()); c.origin = c.origin ?? 'admin';
   const rec = { ...c, fp: fingerprint(c.q, c.image), edited: true, deleted: false, updatedAt: Date.now() };
   await db.put('questions', rec); return rec;
 }
 export async function saveQuestions(list) {
-  await db.tx('questions', (Q) => { for (const q of list) { const c = clean(q); c.id ||= 'a' + hash(c.q + c.image); c.origin ??= 'admin'; Q.put({ ...c, fp: fingerprint(c.q, c.image), edited: true, deleted: false, updatedAt: Date.now() }); } });
+  await db.tx('questions', (Q) => { for (const q of list) { const c = clean(q); c.id = c.id || 'a' + hash(c.q + c.image); c.origin = c.origin ?? 'admin'; Q.put({ ...c, fp: fingerprint(c.q, c.image), edited: true, deleted: false, updatedAt: Date.now() }); } });
 }
 /** الحذف علامة لا إزالة، حتى لا يعود السؤال عند تحديث البنك. */
 export async function deleteQuestion(id) { const q = await db.get('questions', id); if (q) await db.put('questions', { ...q, deleted: true, edited: true, updatedAt: Date.now() }); }

@@ -126,3 +126,11 @@ test('كل الأيقونات مرسومة وليست فارغة', async () => {
     const raw = zlib.inflateSync(Buffer.concat(idat)); assert.ok(raw.filter((x) => x > 8).length > raw.length * 0.02, f);
   }
 });
+
+test('الواجهة تعمل على متصفحات التلفاز القديمة (كروميوم 83)', () => {
+  const web = new URL('../web/', import.meta.url), files = (d) => fs.readdirSync(new URL(d, web), { recursive: true }).map((f) => d + String(f).replaceAll('\\', '/'));
+  const NEW = /\?\?=|\|\|=|&&=|\.#\w|^\s*(static )?#\w+\s*[(=;]|structuredClone|Object\.hasOwn|findLast|\.to(Sorted|Reversed|Spliced)\(|Object\.groupBy|Promise\.any|\/[a-z]*[dv][a-z]*[;,)]$/m;
+  for (const f of files('js/').filter((f) => f.endsWith('.js'))) assert.equal(fs.readFileSync(new URL(f, web), 'utf8').match(NEW)?.[0], undefined, f);
+  for (const f of files('css/')) assert.equal(fs.readFileSync(new URL(f, web), 'utf8').match(/(?<![\w-])(inset|inset-inline|inset-block|(margin|padding)-(inline|block)|aspect-ratio):|:has\(|:is\(|:where\(|color-mix|@layer|@container/)?.[0], undefined, f);
+  for (const f of ['index.html', 'admin/index.html']) assert.match(fs.readFileSync(new URL(f, web), 'utf8'), /js\/compat\.js" defer/, f);
+});

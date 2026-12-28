@@ -22,7 +22,7 @@ let running;
 /** يرسل النتائج التي لم تصل بعد؛ آمن للتكرار. */
 export function push() {
   if (!api) return Promise.resolve();
-  return running ??= (async () => {
+  return running = running ?? (async () => {
     const ps = new Map((await store.players()).map((p) => [p.id, p]));
     for (const r of (await store.results()).filter((x) => !x.synced)) {
       let p = ps.get(r.playerId); if (!p) continue;

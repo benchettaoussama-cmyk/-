@@ -37,7 +37,7 @@ export function home({ intro } = {}) {
 export function setup({ mode }) {
   const m = MODES[mode], pick = new Set(); let level = 0, group = [];
   const count = h('p', { class: 'dim', role: 'status' }), counts = {};
-  for (const q of app.questions) (counts[q.cat] ??= [0, 0, 0, 0, 0, 0])[q.level]++, counts[q.cat][0]++;
+  for (const q of app.questions) (counts[q.cat] = counts[q.cat] ?? [0, 0, 0, 0, 0, 0])[q.level]++, counts[q.cat][0]++;
   const need = () => (m.multi ? 20 * Math.max(2, group.length) : 20);
   const upd = () => {
     const n = app.cats.filter((c) => !pick.size || pick.has(c.id)).reduce((s, c) => s + (counts[c.id]?.[0] ?? 0), 0);
@@ -85,7 +85,7 @@ export function boards({ tab = 'all' } = {}) {
     const local = { all: () => store.rank(rows, 'prize'), month: () => store.rank(rows.filter((r) => r.mode === 'monthly' && r.month === month), 'points'), day: () => store.rank(rows.filter((r) => r.mode === 'daily' && r.day === day), 'prize') };
     let data, remote = false; const mine = tab;
     try { if (sync.online()) { data = tab === 'past' ? await sync.remoteTournaments() : await sync.board(tab, { month, day }[tab] ?? ''); remote = true; } } catch { /* نعرض المحلي */ }
-    data ??= tab === 'past' ? await store.tournaments() : local[tab](); if (mine !== tab) return;
+    if (data == null) data = tab === 'past' ? await store.tournaments() : local[tab](); if (mine !== tab) return;
     note.textContent = remote ? t('ترتيب كل اللاعبين عبر الخادم') : t('ترتيب لاعبي هذا الجهاز');
     body.replaceChildren(tab === 'past' ? (data.length ? h('div', {}, data.map((m) => h('div', { class: 'champ' }, h('h3', {}, `🏆 ${m.month}`), table(m.standings.slice(0, 3), 'points')))) : h('p', { class: 'empty' }, t('تُحفظ بطولة كل شهر هنا بعد نهايته.'))) : table(data, tab === 'month' ? 'points' : 'prize'));
   }
