@@ -3,7 +3,16 @@
 set -euo pipefail
 DIR=$1
 ui() { adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
-wait_for() { for _ in $(seq 1 45); do ui | grep -q "$1" && return 0; sleep 2; done; echo "لم يظهر: $1"; ui | grep -oE '(text|content-desc)="[^"]+"' | head -40; adb logcat -d | grep -E "chromium|FATAL|ANR in" | tail -40; return 1; }
+wait_for() {
+  local x
+  for _ in $(seq 1 45); do
+    x=$(ui); grep -q "$1" <<<"$x" && return 0
+    # غطى النظام اللعبة: نعيدها إلى الواجهة كما هي (singleTask لا يعيد تشغيلها)
+    if [ -n "$x" ] && ! grep -q 'package="dz.benchetta' <<<"$x"; then echo "إعادة اللعبة إلى الواجهة"; adb shell am start -n "$PKG/dz.benchetta.millionaire.MainActivity" >/dev/null; fi
+    sleep 2
+  done
+  echo "لم يظهر: $1"; grep -oE '(text|content-desc)="[^"]+"' <<<"$x" | head -40; adb logcat -d | grep -E "chromium|FATAL|ANR in" | tail -40; return 1
+}
 box() { grep -oE "(text|content-desc)=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" <<<"$2" | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ' || true; }
 tap() { # نص الزر، وما فوقه، وما تحته: إن أسقط القارئ الزر المركَّز عليه نلمس ما بين جاريه
   local x a b c d e f g h
@@ -23,10 +32,10 @@ go() { if [ "$TV" = 1 ]; then press_until "$2"; else tap "$1" "$3" "$4"; wait_fo
 # نافذة أندرويد التعليمية عن ملء الشاشة تغطي التطبيق في أول تشغيل
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put global hide_error_dialogs 1 # نوافذ أعطال برامج المحاكي؛ أعطال اللعبة تُفحص من السجل أدناه
-adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 20
+sleep 20 # يهدأ النظام بعد الإقلاع
 # نتحقق من نصوص الشاشة لا من الزر المركَّز عليه: قارئ المحاكي يسقطه من قائمته
 run() { # اسم، حزمة
-  TV=0; [ "$1" = Millionaire-TV ] && TV=1
+  PKG=$2; TV=0; [ "$1" = Millionaire-TV ] && TV=1
   adb install -r "$DIR/$1.apk"; adb logcat -c
   adb shell am start -W -n "$2/dz.benchetta.millionaire.MainActivity"
   wait_for 'سؤال في 25 قسم' || { adb exec-out screencap -p > "$DIR/$1-fail.png"; return 1; }; sleep 2
