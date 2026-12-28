@@ -7,6 +7,7 @@ import { mood, confetti } from './stage.js';
 import { sfx, music, applyVolumes, hush } from './audio.js';
 import * as store from '../db/store.js';
 import { settings } from '../db/store.js';
+import * as host from './host.js';
 import * as sync from '../db/sync.js';
 import { MODES, LEVELS, LIFELINES, money, today } from '../core/modes.js';
 import { app, SIGN, show, back, refresh, startGame, resume, getActive, applyView } from './app.js';
@@ -124,9 +125,19 @@ export function prefs() {
   const slide = (k, name, demo) => h('label', { class: 'opt' }, h('span', {}, name), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: String(settings[k]), oninput: (e) => { set(k, +e.target.value); $('output', e.target.parentElement).textContent = Math.round(e.target.value * 100) + '%'; }, onchange: () => demo && sfx(demo) }), h('output', {}, Math.round(settings[k] * 100) + '%'));
   const sw = (k, name, hint, get = () => settings[k], put = (v) => set(k, v)) => h('label', { class: 'opt' }, h('span', {}, name, hint && h('small', {}, hint)), h('input', { type: 'checkbox', class: 'switch', checked: get(), 'data-k': k, onchange: (e) => { put(e.target.checked); sfx('click'); } }));
   const seg = (k, name, opts, after) => h('div', { class: 'opt' }, h('span', {}, name), h('div', { class: 'seg' }, opts.map(([v, n]) => h('button', { 'aria-pressed': String(settings[k] === v), onclick: tap(async (e) => { const g = e.currentTarget.parentElement; await set(k, v); $$('button', g).forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === v))); after?.(); }) }, n))));
+  const said = () => host.say('أهلاً بك في المليونير. أنا مقدّم المسابقة، وسأقرأ لك الأسئلة.', { cut: true, force: true });
+  const slideV = h('label', { class: 'opt' }, h('span', {}, t('مستوى صوت المقدّم')), h('input', { type: 'range', min: 0.1, max: 1, step: 0.05, value: String(settings.hostVolume), oninput: (e) => { set('hostVolume', +e.target.value); $('output', e.target.parentElement).textContent = Math.round(e.target.value * 100) + '%'; }, onchange: said }), h('output', {}, Math.round(settings.hostVolume * 100) + '%'));
+  const vbox = h('div', { class: 'vbox' });
+  const drawV = () => {
+    const l = host.voices(), i = Math.max(0, l.indexOf(settings.hostVoice));
+    vbox.replaceChildren(h('p', { class: l.length ? 'dim' : 'bad' }, l.length ? t('المقدّم جاهز. الآيات القرآنية تُعرض على الشاشة ولا يقرؤها الصوت الآلي.') : t('لا يوجد صوت عربي على هذا الجهاز. أضف اللغة العربية من إعدادات تحويل النص إلى كلام، ثم أعد فتح اللعبة.')),
+      h('div', { class: 'row' }, l.length > 0 && btn('btn', 'voice', t('استماع'), said, { id: 'hear' }), l.length > 1 && btn('btn', 'swap', `${t('الصوت')} ${i + 1} ${t('من')} ${l.length}`, async () => { await set('hostVoice', l[(i + 1) % l.length]); drawV(); $('#voice')?.focus(); said(); }, { id: 'voice' }), !l.length && host.canInstall() && btn('btn', 'plus', t('تثبيت صوت عربي'), () => host.installVoice())));
+  };
+  host.onVoices(drawV); drawV();
   const off = h('p', { class: 'dim' }); offline().then((x) => (off.textContent = x));
   return page(t('الإعدادات'),
     h('section', {}, h('h2', {}, t('الصوت')), slide('music', t('الموسيقى')), slide('sfx', t('المؤثرات'), 'correct1'), slide('crowd', t('أصوات الجمهور'), 'applause1'), sw('mute', t('كتم الصوت')), h('label', { class: 'opt' }, h('span', {}, t('التشغيل التلقائي'), h('small', {}, t('موسيقى القائمة والافتتاحية'))), h('input', { type: 'checkbox', class: 'switch', checked: settings.autoplay, 'data-k': 'autoplay', onchange: async (e) => { await set('autoplay', e.target.checked); music(settings.autoplay ? 'menu' : null); } })), sw('quietQuran', t('صمت الموسيقى مع آيات القرآن'), t('لا موسيقى ولا تصفيق أثناء عرض الآيات'))),
+    h('section', {}, h('h2', {}, t('مقدّم البرنامج')), sw('host', t('المقدّم يقرأ السؤال ويعلّق')), sw('hostOptions', t('قراءة الخيارات أيضاً'), t('مع المؤقت يقرأ السؤال وحده')), slideV, seg('hostRate', t('سرعة الكلام'), [[0.85, t('هادئة')], [1, t('عادية')], [1.15, t('سريعة')]], said), vbox),
     h('section', {}, h('h2', {}, t('المسابقة')), seg('timer', t('مؤقت السؤال'), [[0, t('بلا')], [30, '30 ث'], [60, '60 ث']]), sw('explain', t('شرح الإجابة بعد كل سؤال')), LIFELINES.map((l) => sw('life-' + l.id, t(l.name), '', () => settings.lifelines[l.id], (v) => set('lifelines', { ...settings.lifelines, [l.id]: v })))),
     h('section', {}, h('h2', {}, t('العرض')), seg('view', t('نسخة الشاشة'), [['auto', t('تلقائي')], ['phone', t('هاتف')], ['tv', t('تلفاز')]], () => { applyView(); }), sw('effects', t('المؤثرات الحركية'), t('أوقفها على الأجهزة الضعيفة'))),
     h('section', {}, h('h2', {}, t('البيانات')), off, h('div', { class: 'row' }, h('a', { class: 'btn', href: 'admin/' }, icon('lock'), t('لوحة الإدارة')), btn('btn', 'swap', t('تصفير الأسئلة التي شاهدتها'), async () => { if (await confirmBox(t('تصفير الأسئلة'), t('قد تظهر لك أسئلة سبق أن أجبت عنها.'), t('تصفير'))) { await store.db.tx('seen', (s) => { s.clear(); }); toast(t('تم')); } }))));
@@ -148,6 +159,7 @@ export function help() {
     it('exit', t('الانسحاب'), t('انسحب في أي سؤال قبل تثبيت جوابك واحتفظ برصيدك الحالي.')),
     it('people', t('المساعدات'), t('حذف إجابتين، رأي الجمهور، مكالمة صديق لثلاثين ثانية، وتغيير السؤال. كل واحدة مرة في الجولة. الجمهور والصديق قد يخطئان.')),
     it('crown', t('النقاط'), t('كل إجابة صحيحة تمنح نقاطاً حسب صعوبتها وسرعتك، وتُنصَّف عند استعمال مساعدة. مجموعها يحدد ترتيب البطولة الشهرية.')),
+    it('voice', t('المقدّم'), t('يقرأ السؤال والخيارات بصوت عربي ويعلّق على إجاباتك. زر مكبر الصوت يعيد القراءة، ومن الإعدادات توقفه أو تغيّر صوته وسرعته.')),
     it('settings', t('التحكم'), t('المس الشاشة، أو استعمل الأسهم وزر الموافقة في جهاز التحكم، أو المفاتيح من 1 إلى 4 لاختيار الإجابة.'))), h('p', { class: 'sign', dir: 'ltr' }, SIGN));
 }
 export { refresh };

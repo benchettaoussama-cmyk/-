@@ -9,6 +9,7 @@ import * as store from '../db/store.js';
 import { settings } from '../db/store.js';
 import * as sync from '../db/sync.js';
 import { Game, Picker } from '../core/engine.js';
+import { initHost, hasVoice } from './host.js';
 import { MODES, today } from '../core/modes.js';
 import { gameScreen } from './game.js';
 import * as pages from './pages.js';
@@ -85,6 +86,7 @@ export async function resume(s) {
 }
 function enter() {
   hush(); if (isTV() || matchMedia('(pointer: coarse)').matches) fullscreen(); wake(true); show('game');
+  if (settings.host && !hasVoice()) store.meta('voiceTip').then((x) => { if (!x) { toast(t('لا يوجد صوت عربي للمقدّم على هذا الجهاز. راجع الإعدادات.')); store.setMeta('voiceTip', 1); } }).catch(() => {});
 }
 async function gameOver() {
   const rows = await store.finishRound(app.game.s).catch((e) => { toast(t('تعذر حفظ النتيجة') + ': ' + e.message, true); return []; });
@@ -95,7 +97,7 @@ let lockW; async function wake(on) { try { if (on) lockW = await navigator.wakeL
 
 /* ── الإقلاع ── */
 async function boot() {
-  buildStage(); mood('calm');
+  buildStage(); mood('calm'); initHost();
   const msg = h('p', { class: 'boot-msg', role: 'status' }, 'جارٍ التحضير…'), go = h('div', { class: 'boot-go' });
   $('#screen').className = 'scr-boot'; $('#screen').replaceChildren(h('section', { class: 'boot' }, logo(), msg, go, h('footer', { class: 'sign', dir: 'ltr' }, SIGN)));
   try {

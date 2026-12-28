@@ -6,7 +6,7 @@ export const busOf = (n) => BUS[n] ?? 'sfx';
 export const LABELS = { intro: 'الافتتاحية', menu: 'موسيقى القائمة', bed1: 'خلفية السؤال: سهل', bed2: 'خلفية السؤال: متوسط', bed3: 'خلفية السؤال: صعب', bed4: 'خلفية السؤال: خبير', bed5: 'خلفية السؤال: عبقري', select: 'اختيار إجابة', lock: 'تثبيت الجواب', suspense: 'التشويق قبل الكشف', correct1: 'إجابة صحيحة', correct2: 'بلوغ مستوى آمن', win: 'الجائزة الكبرى', wrong: 'إجابة خاطئة', transition: 'الانتقال بين المراحل', final: 'السؤال الأخير', fifty: 'حذف إجابتين', audience: 'تصويت الجمهور', ring: 'رنين الهاتف', clock: 'مكالمة الصديق', swap: 'تغيير السؤال', tick: 'الثواني الأخيرة', timeout: 'نفاد الوقت', walkaway: 'الانسحاب', click: 'نقرة', applause1: 'تصفيق', applause2: 'تصفيق حار وهتاف', ooh: 'أسف الجمهور', murmur: 'همهمة القاعة' };
 
 const base = new URL('../../audio/', import.meta.url);
-let ctx, out, meta = {}, bus = {}, cur = {}, custom = new Map();
+let low = false, ctx, out, meta = {}, bus = {}, cur = {}, custom = new Map();
 const buffers = new Map(), once = new Set();
 
 export async function initAudio() {
@@ -29,8 +29,10 @@ export async function reloadCustom() {
 }
 export function applyVolumes() {
   if (!ctx) return;
-  for (const b in bus) bus[b].gain.setTargetAtTime(settings.mute ? 0 : settings[b] ** 1.6, ctx.currentTime, 0.05);
+  for (const b in bus) bus[b].gain.setTargetAtTime(settings.mute ? 0 : settings[b] ** 1.6 * (low && b !== 'sfx' ? 0.3 : 1), ctx.currentTime, low ? 0.08 : 0.25);
 }
+/** يخفض الموسيقى والجمهور أثناء كلام المقدّم. */
+export function duck(on) { if (low !== on) { low = on; applyVolumes(); } }
 function load(name) {
   if (custom.get(name)?.disabled) return Promise.resolve(null);
   if (!buffers.has(name)) {

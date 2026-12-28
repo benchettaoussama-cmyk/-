@@ -20,6 +20,7 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 async function open(o = {}) {
   const ctx = await browser.newContext({ viewport: o.vp ?? { width: 1280, height: 720 }, serviceWorkers: o.sw ? 'allow' : 'block', acceptDownloads: true, ...(o.ctx ?? {}) });
   if (!o.real) await ctx.addInitScript(() => { const a = setTimeout, b = setInterval; window.setTimeout = (f, d = 0, ...x) => a(f, d / 12, ...x); window.setInterval = (f, d = 0, ...x) => b(f, d / 12, ...x); });
+  if (o.init) await ctx.addInitScript(o.init);
   const page = await ctx.newPage(), errors = []; page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text())); page.on('dialog', (d) => d.accept(o.answer));
   page.errors = errors; return page;
@@ -105,7 +106,7 @@ T['كل زر يمكن بلوغه بالأسهم'] = async () => {
   } return p;
 };
 T['لا شيء يخرج عن الشاشة'] = async () => {
-  const p = await open({ vp: { width: 320, height: 568 } }); await boot(p, S, '?view=phone');
+  const p = await open({ vp: { width: 320, height: 568 }, init: FAKE.متصفح }); await boot(p, S, '?view=phone');
   await p.evaluate(() => __app.show('setup', { mode: 'classic' })); await p.click('#go'); await ready(p);
   // أطول 25 سؤالاً وأطول 25 جواباً وعينات من الآيات والأعلام على كل المقاسات
   const ids = await p.evaluate(() => { const Q = __app.app.questions, by = (f) => [...Q].sort((a, b) => f(b) - f(a)).slice(0, 25).map((q) => q.id); return [...new Set([...by((q) => q.q.length), ...by((q) => Math.max(...q.a.map((x) => x.length))), ...by((q) => (q.kind === 'verse' ? q.q.length : 0)), ...by((q) => (q.image ? 1 : 0)).slice(0, 4)])]; });
@@ -122,6 +123,27 @@ T['الإعدادات تُحفظ وتعمل'] = async () => {
   await p.click('#start'); await p.click('#go'); await ready(p); assert.equal(await p.locator('#aid-phone').count(), 0); assert.ok(await p.isVisible('.clock')); return p;
 };
 T['الموسيقى تعمل وتتصاعد'] = async () => { const p = await open(); await boot(p); await p.click('#start'); await p.click('#go'); await ready(p); await p.waitForFunction(() => __app.audioState().music === 'bed1'); for (let i = 0; i < 4; i++) { await answer(p); await next(p); } await ready(p); await p.waitForFunction(() => __app.audioState().music === 'bed2'); return p; };
+/* المقدّم: مرة بنطق المتصفح ومرة بجسر أندرويد. الأصوات بديلة تسجّل ما قيل */
+const FAKE = {
+  متصفح: () => { window.said = []; let cur; const vs = [{ lang: 'en-US', name: 'E', voiceURI: 'e' }, { lang: 'ar-SA', name: 'A', voiceURI: 'a1', localService: true }, { lang: 'ar-DZ', name: 'D', voiceURI: 'a2', localService: true }];
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => vs, addEventListener() {}, cancel() { cur = null; said.push('|'); }, speak(u) { cur = u; said.push(u.text); window.lastVoice = u.voice?.voiceURI; setTimeout(() => cur === u && u.onend(), 1500); } } }); },
+  أندرويد: () => { window.said = []; let cur; window.NATIVE = { voices: () => '["v1","v2"]', speak(id, t) { cur = id; said.push(t); setTimeout(() => cur === id && window.__tts('end', id), 1500); }, stop() { cur = null; said.push('|'); }, installVoice() {} }; },
+};
+for (const [name, init] of Object.entries(FAKE)) T['المقدّم: ' + name] = async () => {
+  const p = await open({ init }), said = () => p.evaluate(() => said.join(' ~ ')), hear = (re) => p.waitForFunction((r) => new RegExp(r).test(said.join(' ~ ')), re.source);
+  await boot(p); await p.click('#start'); await p.click('#go'); await ready(p); await hear(/السؤال الأول، مقابل 100 دينار جزائري/); await hear(/دال: /);
+  const q = await p.evaluate(() => __app.app.game.question); assert.ok((await said()).includes('ألف: ')); if (name === 'متصفح') assert.equal(await p.evaluate(() => lastVoice), 'a2', 'الصوت الجزائري أولاً');
+  await p.waitForFunction(() => !__app.app.screen.busy); await p.evaluate(() => (said.length = 0)); await p.click('#say'); await hear(/دال: /); assert.ok(!(await said()).includes('الإجابة الصحيحة'));
+  await p.click('.ans >> nth=0'); await hear(/نهائي|متأكد|الأخير/); await p.click('#undo'); await p.evaluate(() => (said.length = 0)); await answer(p); await hear(/رصيدك الآن 100 دينار/); await p.evaluate(() => (said.length = 0)); await next(p); await hear(/السؤال الثاني/);
+  await ready(p); await p.click('#aid-fifty'); await hear(/حذفنا/); await ready(p); await answer(p, false); await hear(/الإجابة الصحيحة: /); await finish(p); assert.ok(q);
+  // آية: لا يصل نصها إلى المحرك
+  await p.evaluate(() => { said.length = 0; __app.show('setup', { mode: 'classic' }); }); await p.click('[data-c=quran]'); await p.click('[data-l="4"]'); await p.click('#go'); await ready(p); await p.evaluate(() => { __app.app.game.s.cur.qid = __app.app.questions.find((x) => x.kind === 'verse').id; __app.app.screen.paint(); }); await p.waitForFunction(() => !__app.app.screen.busy); await p.keyboard.press('r'); await hear(/الآية أمامك على الشاشة/); assert.ok(!/[ٱۡ﴿]/.test(await said()));
+  await p.click('#quit'); await p.click('.modal .btn.gold'); await finish(p);
+  // الإعدادات: تبديل الصوت ثم إيقاف المقدّم
+  await p.evaluate(() => __app.show('prefs')); await p.click('#voice'); await p.waitForFunction(() => /2/.test(document.querySelector('#voice').textContent)); await p.click('[data-k=host]'); await p.evaluate(() => __app.show('setup', { mode: 'speed' })); await p.waitForTimeout(400); await p.evaluate(() => (said.length = 0)); await p.click('#go'); await ready(p); await p.waitForTimeout(300); assert.ok(!(await said()).includes('السؤال')); assert.equal(await p.locator('#say:visible').count(), 0);
+  return p;
+};
 T['دون إنترنت'] = async () => {
   const p = await open({ sw: true, real: true }); await boot(p); await p.waitForFunction(async () => { for (const k of await caches.keys()) if (await (await caches.open(k)).match('__warm')) return true; return false; }, null, { timeout: 40000, polling: 500 });
   await p.context().setOffline(true); await p.goto(S + 'phone/'); await p.click('#enter'); await p.click('#start'); await p.click('#go'); await answer(p); assert.equal((await st(p)).players[0].prize, 100); await p.goto(S + 'admin/'); await p.waitForSelector('.login input'); return p;

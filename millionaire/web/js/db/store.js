@@ -8,6 +8,7 @@ const file = async (p, opt) => { const r = await fetch(new URL(p, BASE), opt); i
 
 export const DEFAULTS = {
   music: 0.6, sfx: 0.8, crowd: 0.7, mute: false, autoplay: true, quietQuran: true,
+  host: true, hostOptions: true, hostVolume: 1, hostRate: 1, hostVoice: '',
   timer: 0, explain: true, effects: true, view: 'auto', lang: 'ar',
   lifelines: { fifty: true, audience: true, phone: true, swap: true }, ladder: DEFAULT_LADDER, currency: 'دج', activePlayer: null,
 };

@@ -108,3 +108,12 @@ test('لا يرى اللاعب سؤالاً قديماً ما دام في الب
   const g = make({ picker: p, cats: ['medicine'] }); assert.ok(!seen.has(g.question.id));
 });
 test('سلم معدّل الطول', () => { assert.equal(levelFor('classic', 0, 30, 0), 1); assert.equal(levelFor('classic', 29, 30, 0), 5); assert.equal(levelFor('genius', 0, 20, 0), 4); });
+
+test('المقدّم: نطق الأرقام والرموز، والآيات لا تُقرأ آلياً', async () => {
+  const { speakable, readQuestion, ordinal, amount } = await import('../web/js/core/speech.js');
+  for (const [a, b] of [['1830م', '1830 ميلادي'], ['2 هـ', '2 هجري'], ['فوز الجزائر 2-1', 'فوز الجزائر 2 مقابل 1'], ['-100', 'ناقص 100'], ['H₂O', 'H 2 O'], ['60% من 1100؟', '60 بالمئة من 1100؟'], ['2، 6، …؟', '2، 6؟'], ['محمد ﷺ؟', 'محمد صلى الله عليه وسلم؟'], ['ثمنها 5700 دج خُفّض', 'ثمنها 5700 دينار خُفّض']]) assert.equal(speakable(a), b);
+  const pack = JSON.parse(fs.readFileSync(new URL('../web/data/bank.json', import.meta.url), 'utf8'));
+  for (const q of pack.questions) for (const x of [q[3], ...q[4]]) { const y = speakable(x); assert.ok(y && !/[﴿﴾ٱۡ×=%…₂²]/.test(y), x); }
+  const v = { text: 'س؟', options: ['1', '2', '3', '4'], removed: [0, 2] }; assert.deepEqual(readQuestion(v), ['س؟', 'باء: 2', 'دال: 4']); assert.equal(readQuestion(v, false).length, 1);
+  assert.equal(ordinal(20), 'السؤال العشرون'); assert.equal(ordinal(21), 'السؤال رقم 21'); assert.equal(amount(100, 'دج'), '100 دينار جزائري');
+});

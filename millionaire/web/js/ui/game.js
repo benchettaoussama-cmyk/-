@@ -5,6 +5,8 @@ import { modal, confirmBox, topModal } from './modal.js';
 import { focusFirst } from './focus.js';
 import { mood, confetti, banner, reduced } from './stage.js';
 import { music, ambience, sfx, hush, preload } from './audio.js';
+import * as host from './host.js';
+import { line, readQuestion, speakable, amount, ordinal, LETTER } from '../core/speech.js';
 import { LIFELINES, LEVELS, MODES, money } from '../core/modes.js';
 import { FRIENDS } from '../core/lifelines.js';
 import * as store from '../db/store.js';
@@ -24,7 +26,7 @@ export function gameScreen(game, cats, { onOver }) {
   const root = h('section', { class: 'game' + (endless ? ' endless' : '') },
     h('header', { class: 'gtop' },
       h('div', { class: 'stat' }, h('small', {}, t('السؤال')), el.num), h('div', { class: 'stat gold' }, h('small', {}, endless ? t('النقاط') : t('الرصيد الحالي')), el.prize), el.aids,
-      h('div', { class: 'gbtns' }, !endless && h('button', { class: 'round only-phone', 'aria-label': t('سلم الجوائز'), onclick: showLadder }, icon('ladder')), h('button', { class: 'round', id: 'quit', 'aria-label': t('انسحاب'), onclick: askQuit }, icon('exit')))),
+      h('div', { class: 'gbtns' }, h('button', { class: 'round', id: 'say', hidden: !host.hostOn(), 'aria-label': t('إعادة قراءة السؤال'), onclick: () => read(true) }, icon('voice')), !endless && h('button', { class: 'round only-phone', 'aria-label': t('سلم الجوائز'), onclick: showLadder }, icon('ladder')), h('button', { class: 'round', id: 'quit', 'aria-label': t('انسحاب'), onclick: askQuit }, icon('exit')))),
     el.strip,
     h('div', { class: 'gmain' }, el.who, h('div', { class: 'qbox' }, h('div', { class: 'qmeta' }, el.cat, el.clock, el.lvl), h('div', { class: 'qbody' }, el.img, el.q)), el.answers, el.foot),
     !endless && el.ladder);
@@ -93,13 +95,17 @@ export function gameScreen(game, cats, { onOver }) {
   const bedOn = () => { music(quiet() ? null : 'bed' + tier()); ambience('murmur'); };
   const save = () => store.saveRound(s()).catch((e) => console.error(e));
 
+  const worth = (n) => (endless ? '' : amount(n, settings.currency));
+  /** مع المؤقت يقرأ السؤال وحده حتى لا يضيع الوقت، وزر الإعادة يقرأ كل شيء. */
+  function read(again) { if (s().phase === 'question' && !busy) host.say(readQuestion(game.view(), again || (settings.hostOptions && !s().timer)), { cut: again }); }
   async function present() {
     if (!alive) return;
     busy = true; mood(tier() >= 4 ? 'tense' : 'calm'); draw(false); root.classList.add('wait'); save();
     const p = game.player, turn = s().players.length > 1 ? `${p.avatar} ${p.name}` : t('السؤال') + ' ' + (p.pos + 1);
+    host.say([p.pos === 0 && s().turn === 0 && line('first'), s().players.length > 1 && `${p.name}، تفضل.`, !endless && game.isLast ? `السؤال الأخير، مقابل ${worth(s().ladder.at(-1).amount)}.` : ordinal(p.pos + 1) + (endless ? '.' : `، مقابل ${worth(s().ladder[p.pos].amount)}.`)], { cut: true });
     if (!endless && game.isLast) { hush(); sfx('final'); mood('tense'); await banner(t('السؤال الأخير'), cash(s().ladder.at(-1).amount), 'grand', reduced() ? 1200 : 4200); } else { sfx('transition'); await banner(turn, endless ? money(p.points) : cash(s().ladder[p.pos].amount), '', 1050); }
     if (!alive) return;
-    root.classList.remove('wait'); busy = false; draw(true); bedOn(); focusFirst(el.answers); run();
+    root.classList.remove('wait'); busy = false; draw(true); bedOn(); focusFirst(el.answers); run(); read();
     preload('select', 'lock', 'suspense', 'correct1', 'correct2', 'wrong', 'applause1', 'ooh', 'bed' + Math.min(5, tier() + 1));
   }
   function run() {
@@ -112,12 +118,13 @@ export function gameScreen(game, cats, { onOver }) {
   async function timeUp() { clearInterval(timer); await save(); marks(); foot(); hush(); sfx('timeout'); await sleep(900); if (alive) reveal(); }
   function pick(i) {
     if (busy || !game.select(i)) return;
+    host.say(line('sure'), { cut: true });
     sfx('select'); marks(); foot(); fit(); $('#confirm')?.focus({ preventScroll: true });
   }
-  function undo() { const i = s().cur.picked; game.unselect(); marks(); foot(); $(`[data-i="${i}"]`, el.answers)?.focus(); }
+  function undo() { host.stop(); const i = s().cur.picked; game.unselect(); marks(); foot(); $(`[data-i="${i}"]`, el.answers)?.focus(); }
   async function lock() {
     if (busy || !game.confirm()) return;
-    clearInterval(timer); busy = true; mood('lock'); marks(); foot(); drawAids(); hush(0.15); sfx('lock');
+    clearInterval(timer); busy = true; mood('lock'); marks(); foot(); drawAids(); hush(0.15); sfx('lock'); host.stop(); if (tier() >= 2 && !reduced()) host.say(line('lock'));
     await save(); // التثبيت محفوظ قبل الكشف، فلا يفيد إغلاق اللعبة
     const long = tier() >= 2 && !reduced(); await sleep(reduced() ? 500 : 700);
     if (long && !quiet()) sfx('suspense');
@@ -128,6 +135,7 @@ export function gameScreen(game, cats, { onOver }) {
     busy = true; const p = game.player, before = p.pos, q = game.question, ok = game.reveal(); hush(0.1);
     if (ok === null) { busy = false; return; }
     store.recordAnswer(p.id, q.id, ok).catch(console.error); save(); marks(); foot(); drawAids();
+    host.stop(); host.say(ok ? [line(p.status === 'won' ? 'won' : 'right'), !endless && `رصيدك الآن ${worth(p.prize)}.`, !endless && s().ladder[before].safe && p.status !== 'won' && 'وصلت إلى مستوى آمن.'] : [line(s().cur.picked === null ? 'timeout' : 'wrong'), `الإجابة الصحيحة: ${speakable(q.a[0])}.`]);
     if (ok) {
       const safe = !endless && s().ladder[before].safe, won = p.status === 'won';
       mood('win'); sfx(won ? 'win' : safe ? 'correct2' : 'correct1'); if (!quiet()) sfx(won || safe ? 'applause2' : 'applause1', 0.9);
@@ -140,6 +148,7 @@ export function gameScreen(game, cats, { onOver }) {
   }
   async function next() {
     if (busy || !game.next()) return;
+    host.stop();
     hush(0.3);
     if (game.over) { alive = false; clearInterval(timer); ambience(null); return onOver(); }
     present();
@@ -149,7 +158,7 @@ export function gameScreen(game, cats, { onOver }) {
     if (s().phase !== 'question') return next();
     const p = game.player;
     if (!(await confirmBox(t('الانسحاب'), t('ستغادر بهذا الرصيد:') + ' ' + (endless ? money(p.points) : cash(p.prize)), t('نعم، أنسحب'), t('أواصل اللعب'))) || !game.quit()) return;
-    clearInterval(timer); hush(); sfx('walkaway'); sfx('applause1'); mood('calm'); save(); marks(); foot(); drawAids(); $('#next')?.focus();
+    clearInterval(timer); hush(); host.say(line('quit'), { cut: true }); sfx('walkaway'); sfx('applause1'); mood('calm'); save(); marks(); foot(); drawAids(); $('#next')?.focus();
   }
 
   /* ── المساعدات ── */
@@ -159,13 +168,14 @@ export function gameScreen(game, cats, { onOver }) {
     if (busy || !game.canUse(id)) return;
     busy = true; const qid = s().cur.qid, out = game.use(id, arg);
     if (!out) { busy = false; return; }
+    host.say(line(id), { cut: true });
     store.recordLifeline(s().id, game.player.id, id, qid).catch(console.error); await save(); drawAids(); foot();
     if (id === 'fifty') { sfx('fifty'); marks(); await sleep(500); }
     if (id === 'swap') { store.markSeen(game.player.id, qid).catch(console.error); sfx('swap'); root.classList.add('swap'); await sleep(reduced() ? 0 : 380); root.classList.remove('swap'); draw(true); bedOn(); }
     if (id === 'audience') await showAudience(out);
     if (id === 'phone') await showCall(out);
     if (!alive) return;
-    marks(); fit(); busy = false; drawAids(); run(); focusFirst(el.answers);
+    marks(); fit(); busy = false; drawAids(); run(); focusFirst(el.answers); if (id === 'swap') read();
   }
   async function showAudience(votes) {
     music('audience'); sfx('applause1', 0.7);
@@ -173,7 +183,7 @@ export function gameScreen(game, cats, { onOver }) {
     const m = modal([h('h2', {}, icon('people'), t('رأي الجمهور')), h('div', { class: 'bars' }, bars), h('p', { class: 'dim' }, t('يصوّت الجمهور الآن…')), h('button', { class: 'btn gold', disabled: true, onclick: () => m.close() }, t('شكراً للجمهور'))], { cls: 'aud', label: t('رأي الجمهور'), onBack: () => !$('button', m.el).disabled && m.close() });
     if (!reduced()) for (let k = 0; k < 9 && alive; k++) { bars.forEach((b, i) => !gone.includes(i) && $('i', b).style.setProperty('--v', 0.1 + Math.random() * 0.6)); await sleep(260); }
     const top = Math.max(...votes); bars.forEach((b, i) => { $('i', b).style.setProperty('--v', votes[i] / 100); $('b', b).textContent = votes[i] + '%'; b.classList.toggle('top', votes[i] === top); });
-    sfx('applause2', 0.7); $('.dim', m.el).textContent = t('الأغلبية قد تصيب وقد تخطئ، والقرار لك.'); $('button', m.el).disabled = false; focusFirst(m.el);
+    host.say(`أغلبية الجمهور مع الجواب ${LETTER[votes.indexOf(top)]}.`); sfx('applause2', 0.7); $('.dim', m.el).textContent = t('الأغلبية قد تصيب وقد تخطئ، والقرار لك.'); $('button', m.el).disabled = false; focusFirst(m.el);
     await m.done; bedOn();
   }
   function chooseFriend() {
@@ -203,10 +213,11 @@ export function gameScreen(game, cats, { onOver }) {
     },
     back: askQuit, paint: draw, get busy() { return busy; },
     key(e) {
+      if (/^[rق]$/i.test(e.key) && !topModal()) { read(true); return true; }
       const i = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3, 'أ': 0, 'ش': 0, 'ب': 1, 'لا': 1, 'ج': 2, 'ؤ': 2, 'د': 3, 'ي': 3 }[e.key.toLowerCase?.()];
       if (i === undefined || topModal()) return false; pick(i); return true;
     },
-    destroy() { alive = false; clearInterval(timer); hush(); ambience(null); removeEventListener('resize', onSize); document.removeEventListener('visibilitychange', onHide); },
+    destroy() { alive = false; host.stop(); clearInterval(timer); hush(); ambience(null); removeEventListener('resize', onSize); document.removeEventListener('visibilitychange', onHide); },
   };
 }
 export const modeName = (m) => MODES[m]?.name ?? m;
