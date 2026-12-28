@@ -43,7 +43,8 @@ run() { # اسم، حزمة
   go 'ابدأ المسابقة' 'مستوى الصعوبة' 'اجلس على الكرسي' 'ترتيب اللاعبين'; sleep 1; go 'انطلق' 'اختر إجابة واحدة' 'سؤال متاح' 'سؤال متاح'
   sleep 2; adb exec-out screencap -p > "$DIR/$1-question.png"
   adb shell input keyevent KEYCODE_BACK; wait_for 'ستغادر بهذا الرصيد' # زر الرجوع يسأل قبل الانسحاب
-  if adb logcat -d | grep -E -A15 'FATAL EXCEPTION|ANR in dz\.benchetta|Force finishing activity dz\.benchetta'; then return 1; fi
+  # انهيار اللعبة وحدها؛ أداة قراءة الشاشة في المحاكي تنهار أحياناً ولا شأن للعبة بها
+  if adb logcat -d | grep -E -B1 -A15 'AndroidRuntime: Process: dz\.benchetta|ANR in dz\.benchetta|Force finishing activity dz\.benchetta'; then return 1; fi
   adb shell am force-stop "$2"; adb shell am start -W -n "$2/dz.benchetta.millionaire.MainActivity"
   wait_for 'سؤال في 25 قسم'; sleep 2; go 'ادخل الاستوديو' 'استئناف' 'سؤال في 25' 'BENCHETTA' # الجولة بقيت محفوظة
   adb shell am force-stop "$2"; echo "✓ $1"
