@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
             // Module de carte VesselFinder prévu pour l'intégration : il se centre sur le MMSI
             String html = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
                     + "<style>html,body{margin:0;height:100%}iframe{position:fixed;top:0;left:0;"
-                    + "width:100%!important;height:100%!important;border:0}</style>"
+                    + "width:100%!important;height:100%!important;border:0}</style><body>"
                     + "<script>var width='100%',height='600',names=true,show_track=true,mmsi='" + mmsi() + "';</script>"
                     + "<script src='https://www.vesselfinder.com/aismap.js'"
                     + " onerror=\"document.body.innerHTML='" + message() + "'\"></script>";
