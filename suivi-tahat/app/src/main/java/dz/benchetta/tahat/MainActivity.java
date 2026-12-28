@@ -5,13 +5,13 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -168,23 +168,18 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageStarted(WebView v, String u, Bitmap icon) {
-                loading[tab] = true;
-                refreshProgress();
-            }
-
-            @Override
-            public void onPageFinished(WebView v, String u) {
-                loading[tab] = false;
-                refreshProgress();
-            }
-
-            @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) {
                     v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'>"
                             + message().replace("&quot;", "\""), "text/html", "UTF-8", null);
                 }
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView v, int percent) {
+                loading[tab] = percent < 100;
+                refreshProgress();
             }
         });
         return web;
