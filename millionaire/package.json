@@ -1,0 +1,24 @@
+{
+  "name": "millionaire-arabic",
+  "version": "1.0.0",
+  "description": "المليونير – تحدي المعرفة",
+  "author": "BENCHETTA OUSSAMA MAHDI",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "bank": "node tools/bank/build.mjs",
+    "flags": "node tools/flags.mjs",
+    "fonts": "node tools/fonts.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/amiri-quran": ">=5",
+    "@fontsource/ibm-plex-sans-arabic": ">=5",
+    "@fontsource/reem-kufi": ">=5",
+    "flag-icons": "^7.0.0",
+    "sharp": "^0.35.0"
+  }
+}

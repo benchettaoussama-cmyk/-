@@ -1,0 +1,12 @@
+node_modules/
+*.db
+*.db-*
+server/data/
+dist/
+build/
+.gradle/
+local.properties
+test-results/
+playwright-report/
+tools/audio/wav/
+*.keystore
