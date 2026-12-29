@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>صور إلى PDF</title>
-<meta name="claude:search" content="Arabic image to PDF converter. Pick, drop or paste photos, reorder and rotate the pages, crop and straighten documents by detected edges, whiten the paper and sharpen the writing, choose paper size, margin and quality, then save one PDF. Uncropped JPEG and PNG images are embedded without recompression, on the device. Yellow and red film-box look. Also known as JPG to PDF, photos to PDF, تحويل الصور إلى PDF.">
+<meta name="claude:search" content="Arabic image to PDF converter. Pick, drop or paste photos, reorder and rotate the pages, crop and straighten documents by detected edges, whiten the paper and sharpen the writing, choose paper size, margin and quality, then save one PDF, or read the Arabic, French or English text out of the pictures (OCR). Uncropped JPEG and PNG images are embedded without recompression, on the device. Yellow and red film-box look. Also known as JPG to PDF, photos to PDF, تحويل الصور إلى PDF.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#1d1712;--soft:#66594d;--desk:#efe9e0;--err:#b01510;--line:#8d8074;--red:#c8201a;--yel:#ffc91f}
@@ -50,6 +50,11 @@ form .main{min-height:54px;font-size:18px}
 #msg.bad{color:var(--err)}
 progress{width:100%;accent-color:var(--red)}
 #ed{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;background:#17120f;color:#fff;display:flex;flex-direction:column}
+#tx{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding:16px max(16px,calc((100vw - 900px)/2))}
+#txtop{display:flex;align-items:center;gap:12px}#txtop label{flex:none}
+#txmsg{margin:0}
+#out{flex:1;min-height:0;width:100%;resize:none;font:17px/1.9 Alexandria,"Segoe UI",Tahoma,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;unicode-bidi:plaintext}
+#txbar{display:flex;flex-wrap:wrap;gap:8px}
 #edmsg{margin:0;padding:12px 16px;text-align:center}
 #stage{flex:1;min-height:0;position:relative;margin:8px 26px;display:grid;place-items:center;direction:ltr}
 #fit{position:relative;touch-action:none}
@@ -68,7 +73,7 @@ progress{width:100%;accent-color:var(--red)}
 <body>
 <header>
 <h1>صور إلى PDF</h1>
-<p>اجمع صورك في ملف PDF واحد بدقتها الأصلية. ويكتشف حواف المستند المصوَّر فيقصّه ويوضّح كتابته. لا تُرفع الصور إلى أي مكان.</p>
+<p>اجمع صورك في ملف PDF واحد بدقتها الأصلية. ويكتشف حواف المستند المصوَّر فيقصّه ويوضّح كتابته، ويستخرج النص منها. لا تُرفع الصور إلى أي مكان.</p>
 </header>
 <main>
 <section id="desk" aria-label="الصفحات">
@@ -82,6 +87,7 @@ progress{width:100%;accent-color:var(--red)}
 <div id="bar">
 <button type="button" class="main" id="more">أضف صورًا</button>
 <button type="button" id="auto">اكتشف حواف المستندات</button>
+<button type="button" id="read">استخرج النص</button>
 <button type="button" id="sort">رتّب بالاسم</button>
 <button type="button" id="undo">تراجع</button>
 <button type="button" id="clear">أفرغ الكل</button>
@@ -111,6 +117,12 @@ progress{width:100%;accent-color:var(--red)}
 <div id="after" hidden><button type="button" id="view">افتح الملف</button><button type="button" id="share">شارك الملف</button></div>
 </form>
 </main>
+<div id="tx" role="dialog" aria-modal="true" aria-label="النص المستخرج" hidden>
+<div id="txtop"><label for="lang">لغة النص</label><select id="lang"><option value="ara+fra">العربية والفرنسية</option><option value="ara+eng">العربية والإنجليزية</option><option value="ara">العربية فقط</option><option value="fra">الفرنسية</option><option value="eng">الإنجليزية</option></select></div>
+<p id="txmsg" role="status"></p><progress id="txprog" max="1" value="0"></progress>
+<textarea id="out" dir="auto" aria-label="النص المستخرج"></textarea>
+<div id="txbar"><button type="button" class="main" id="copy">انسخ النص</button><button type="button" id="savetxt">احفظه ملفًا نصيًا</button><button type="button" id="sharetxt" hidden>شارك النص</button><button type="button" id="txno">إغلاق</button></div>
+</div>
 <div id="ed" role="dialog" aria-modal="true" aria-label="حواف المستند" hidden>
 <p id="edmsg" role="status"></p>
 <div id="stage"><div id="fit"><canvas id="pic"></canvas><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="shade"/><path id="rim"/></svg><button type="button" class="dot" aria-label="الزاوية العليا اليسرى"></button><button type="button" class="dot" aria-label="الزاوية العليا اليمنى"></button><button type="button" class="dot" aria-label="الزاوية السفلى اليمنى"></button><button type="button" class="dot" aria-label="الزاوية السفلى اليسرى"></button></div><canvas id="loupe" width="260" height="260" hidden></canvas></div>
@@ -122,7 +134,7 @@ const $=i=>document.getElementById(i), enc=new TextEncoder(), MM=72/25.4;
 const PAPER={a4:[210,297],a3:[297,420],a5:[148,210],letter:[215.9,279.4]};
 const NOTE={full:'تدخل صور JPEG وPNG إلى الملف كما هي دون إعادة ضغط. الصيغ الأخرى تُحفظ بلا فقدان وقد يكبر حجمها. المستندات المقصوصة أو الموضَّحة تُحفظ بدقتها الكاملة وجودة 95%.',high:'ضغط JPEG بجودة 92%، والضلع الأطول حتى 3508 بكسل (300 نقطة في البوصة على A4).',mail:'ضغط JPEG بجودة 80%، والضلع الأطول حتى 1754 بكسل.'};
 const Q={high:[.92,3508],mail:[.8,1754]};
-const FIELDS=['look','quality','size','orient','margin','name'];
+const FIELDS=['lang','look','quality','size','orient','margin','name'];
 let items=[], hist=[], busy=false, last=null, dragId=null, uid=0;
 
 /* ---------- reading images ---------- */
@@ -437,6 +449,14 @@ function geom(it){
   return{pw,ph,x:(pw-w)/2,y:(ph-h)/2,w,h};
 }
 
+// A cropped or clarified page at full size (from up to 32 megapixels of source)
+async function render(it){
+  const src=await open(it.file),k=Math.min(1,Math.sqrt(32e6/(it.base.w*it.base.h)));let c=paint(src,Math.round(it.base.w*k),Math.round(it.base.h*k));
+  if(it.quad){const all=c;c=warp(all,it.quad,Math.max(1,Math.round(it.w*k)),Math.max(1,Math.round(it.h*k)));free(all)}
+  if(it.doc){await new Promise(r=>setTimeout(r));const flat=c;c=clarify(flat,$('look').value,!!it.quad);free(flat)}
+  return c;
+}
+
 /* ---------- PDF writer ---------- */
 async function deflate(chunks){
   const cs=new CompressionStream('deflate'), out=new Response(cs.readable).blob(), wr=cs.writable.getWriter();
@@ -477,14 +497,9 @@ async function makePdf(list,mode,title,tick){
       dict='/ColorSpace '+cs+'/BitsPerComponent '+png.bits+'/Filter/FlateDecode/DecodeParms<</Predictor 15/Colors '+c+'/BitsPerComponent '+png.bits+'/Columns '+png.w+'>>';
       data=png.idat;W=png.w;H=png.h;
     }else{
-      let im=await open(it.file);const lim=mode==='full'?1:Math.min(1,Q[mode][1]/Math.max(it.w,it.h));
+      let im=redraw?await render(it):await open(it.file);const lim=mode==='full'?1:Math.min(1,Q[mode][1]/Math.max(it.w,it.h));
       W=Math.max(1,Math.round(it.w*lim));H=Math.max(1,Math.round(it.h*lim));
-      if(redraw){ // work on the sheet at full size first (up to 32 megapixels of source)
-        const k=Math.min(1,Math.sqrt(32e6/(it.base.w*it.base.h))),full=paint(im,Math.round(it.base.w*k),Math.round(it.base.h*k));im=full;
-        if(it.quad){im=warp(full,it.quad,Math.max(1,Math.round(it.w*k)),Math.max(1,Math.round(it.h*k)));free(full)}
-        if(it.doc){await new Promise(r=>setTimeout(r));const flat=im;im=clarify(flat,$('look').value,!!it.quad);free(flat)}
-        if(mode==='full'){W=im.width;H=im.height}
-      }
+      if(redraw&&mode==='full'){W=im.width;H=im.height}
       const c=paint(im,W,H);if(redraw)free(im);
       if(!c.getContext('2d').getImageData(0,0,1,1).data[3])throw Error('الصورة أكبر من ذاكرة هذا المتصفح');
       if(mode==='full'&&!redraw){
@@ -532,6 +547,38 @@ async function decodeInApp(file){ // HEIC and others that the browser cannot rea
   return new File([await(await fetch('/decoded?'+Date.now())).blob()],file.name,{type:'image/png'});
 }
 
+/* ---------- reading text (Tesseract, runs on the device) ---------- */
+const OCR={beside:location.protocol!=='file:',dir:new URL('ocr/',location.href).href,seen:new WeakMap()};
+let reader=null; // {lang, worker}
+function script(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(Error('load'));document.head.append(e)})}
+async function getReader(lang,onStep){
+  if(reader?.lang===lang)return reader.worker;
+  stopReader();
+  // A page opened as a plain file may not start workers from its own folder, so the engine then comes from its public package
+  const cdn='https://cdn.jsdelivr.net/npm/tesseract.js';
+  if(!window.Tesseract)await script(OCR.beside?OCR.dir+'tesseract.min.js':cdn+'@7.0.0/dist/tesseract.min.js');
+  const set=OCR.beside?{workerPath:OCR.dir+'worker.min.js',workerBlobURL:false,corePath:OCR.dir+'tesseract-core-simd-lstm.wasm.js',langPath:OCR.dir.slice(0,-1),cacheMethod:'none',
+    gzip:!native} // the Android build tools unpack .gz assets by themselves
+    :{workerPath:cdn+'@7.0.0/dist/worker.min.js',corePath:cdn+'-core@7.0.0/tesseract-core-simd-lstm.wasm.js'};
+  const mine=reader={lang,step:onStep};
+  const worker=await new Promise((ok,no)=>{Tesseract.createWorker(lang.split('+'),1,{...set,errorHandler:no,logger:m=>m.status==='recognizing text'&&mine.step(m.progress)}).then(ok,no)});
+  if(reader!==mine){worker.terminate();throw Error('stopped')}
+  return mine.worker=worker;
+}
+function stopReader(){reader?.worker?.terminate();reader=null}
+async function readText(it,lang,onStep){
+  const known=OCR.seen.get(it)?.[lang];if(known!==undefined)return known;
+  const worker=await getReader(lang,onStep);reader.step=onStep;
+  const full=it.quad||it.doc?await render(it):await open(it.file),w=full.naturalWidth||full.width,h=full.naturalHeight||full.height;
+  const k=Math.min(it.quad||it.doc?1:2,1800/Math.max(w,h)),flat=paint(full,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));if(full.getContext)free(full);
+  let c=flat;
+  if(it.rot){const s=it.rot%2;c=document.createElement('canvas');c.width=s?flat.height:flat.width;c.height=s?flat.width:flat.height;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(it.rot*Math.PI/2);x.drawImage(flat,-flat.width/2,-flat.height/2);free(flat)}
+  const png=await new Promise(r=>c.toBlob(r,'image/png'));free(c);
+  const{data}=await worker.recognize(png);
+  const text=data.text.replace(/[\u200e\u200f\u202a-\u202e]/g,'').replace(/[ \t]+$/gm,'').replace(/([\u0621-\u0652])\s?([,;?])(?=\s|$)/g,(_,c,m)=>c+{',':'،',';':'؛','?':'؟'}[m]).replace(/\n{3,}/g,'\n\n').trim();
+  OCR.seen.set(it,{...OCR.seen.get(it),[lang]:text});return text;
+}
+
 /* ---------- interface ---------- */
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
 const size=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' كيلوبايت':(n/1e6).toFixed(1)+' ميغابايت';
@@ -552,13 +599,13 @@ function draw(){
     const x=c.getContext('2d'),s=it.rot%2,w=(s?g.h:g.w)*k,h=(s?g.w:g.h)*k;
     x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.translate((g.x+g.w/2)*k,(g.y+g.h/2)*k);x.rotate(it.rot*Math.PI/2);x.drawImage(it.thumb,-w/2,-h/2,w,h);
     return li}));
-  $('undo').disabled=busy||!hist.length;$('sort').disabled=busy||items.length<2;$('auto').disabled=busy||!items.length;$('clear').disabled=busy||!items.length;$('go').disabled=busy||!items.length;
+  $('undo').disabled=busy||!hist.length;$('sort').disabled=busy||items.length<2;$('auto').disabled=$('read').disabled=busy||!items.length;$('clear').disabled=busy||!items.length;$('go').disabled=busy||!items.length;
   $('orientL').hidden=$('size').value==='fit';$('qnote').textContent=NOTE[$('quality').value];
 }
 function lock(on,max){busy=on;$('prog').hidden=!on;if(on){$('prog').max=max;$('prog').value=0}for(const e of document.querySelectorAll('button,select,input'))e.disabled=on;if(!on)draw()}
 async function add(files){
   files=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif|hei[cf]|tiff?|svg)$/i.test(f.name));
-  if(busy||ed||!files.length)return;
+  if(busy||ed||!$('tx').hidden||!files.length)return;
   lock(true,files.length);const ok=[],bad=[];
   for(let[i,file]of files.entries()){
     say('قراءة الصورة '+(i+1)+' من '+files.length);$('prog').value=i;
@@ -574,6 +621,8 @@ async function add(files){
   if(bad.length)say('تعذر فتح: '+bad.join('، ')+'. هذا المتصفح لا يدعم صيغتها أو أن الملف تالف. حوّلها إلى JPG ثم أضفها.',true);
 }
 const inside=!!window.claude?.use, dl=inside?window.claude.use('downloads'):null;
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+const fileName=()=>$('name').value.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').trim().replace(/\.pdf$/i,'')||'صوري';
 async function deliver(){
   const{blob,name}=last;
   if(native){
@@ -585,7 +634,7 @@ async function deliver(){
       $('again').hidden=true;$('after').hidden=false;return true;
     }catch(e){say('تعذر الحفظ: '+e.message+'.',true);$('again').hidden=false;return false}
   }
-  if(!inside){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return true}
+  if(!inside){download(blob,name);return true}
   const d=await dl;if(!d){say('الحفظ غير متاح في هذا العرض. افتح الصفحة من حسابك في متصفح.',true);return false}
   try{await d.save({filename:name,data:blob});return true}
   catch(e){say(e.code==='declined'?'لم يُحفظ الملف. اضغط «احفظ الملف مرة أخرى» متى أردت.':e.code==='too_large'?'الملف كبير على هذا التطبيق. اختر جودة أقل أو صورًا أقل.':e.code==='rate_limited'?'انتظر قليلًا ثم أعد الحفظ.':'هذا التطبيق لا يستطيع حفظ الملف. افتح الصفحة في متصفح.',true);return false}
@@ -593,7 +642,7 @@ async function deliver(){
 const done=()=>say('الملف جاهز: '+last.pages+' صفحة، '+size(last.blob.size)+'.'+(native?' حُفظ باسم «'+last.name+'»'+(native.toDownloads()?' في مجلد التنزيلات':'')+'.':''));
 $('opts').onsubmit=async e=>{
   e.preventDefault();if(busy||!items.length)return;
-  const list=items,mode=$('quality').value,title=$('name').value.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').trim().replace(/\.pdf$/i,'')||'صوري';
+  const list=items,mode=$('quality').value,title=fileName();
   let at=0;stale();lock(true,list.length);
   $('msg').scrollIntoView({block:'center'});
   try{
@@ -676,7 +725,45 @@ $('ed').addEventListener('keydown',e=>{
   if(e.key==='Tab'){const f=[...$('ed').querySelectorAll('button')],i=f.indexOf(document.activeElement)+(e.shiftKey?-1:1);e.preventDefault();f[(i+f.length)%f.length].focus()}
 });
 addEventListener('resize',layout);
-window.__back=()=>{if(!ed)return false;close();return true}; // the app's Back key
+/* ---------- text window ---------- */
+let reading=0,typed=false;
+const note=(t,bad)=>{$('txmsg').textContent=t;$('txmsg').style.color=bad?'var(--err)':''};
+async function readAll(){
+  const list=items,lang=$('lang').value,me=++reading,out=[];typed=false;
+  $('txprog').hidden=false;$('out').value='';for(const b of['copy','savetxt','sharetxt'])$(b).disabled=true;
+  try{
+    for(const[i,it]of list.entries()){
+      const step=v=>{if(me===reading)$('txprog').value=(i+v)/list.length};step(0);
+      note((reader?.worker?'':'تجهيز القارئ، ثم ')+'قراءة الصفحة '+(i+1)+' من '+list.length);
+      const t=await readText(it,lang,step);if(me!==reading)return;
+      out.push((list.length>1?'— صفحة '+(i+1)+' —\n':'')+(t||'(لا يوجد نص مقروء)'));if(!typed)$('out').value=out.join('\n\n');
+    }
+    note('راجع النص قبل استعماله، فالقراءة الآلية قد تخطئ في بعض الكلمات والأرقام. يمكنك تعديله هنا.');
+  }catch(e){if(me!==reading)return;stopReader();note(navigator.onLine===false&&!OCR.beside?'تنزيل القارئ أول مرة يحتاج إلى الإنترنت.':native?'تعذرت القراءة. حدّث «Android System WebView» من متجر Play ثم أعد المحاولة.':'تعذرت القراءة في هذا المتصفح. حدّثه أو جرّب متصفحًا آخر.',true)}
+  $('txprog').hidden=true;for(const b of['copy','savetxt','sharetxt'])$(b).disabled=!out.length;
+}
+$('read').onclick=()=>{$('tx').hidden=false;document.body.style.overflow='hidden';$('txno').focus();readAll()};
+function closeText(){if(!$('txprog').hidden)stopReader();reading++;$('tx').hidden=true;document.body.style.overflow='';$('read').focus()}
+$('txno').onclick=closeText;
+$('lang').addEventListener('change',()=>{stopReader();readAll()});
+$('out').oninput=()=>typed=true;
+$('tx').addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeText();
+  if(e.key==='Tab'){const f=[...$('tx').querySelectorAll('select,textarea,button')].filter(x=>!x.disabled&&!x.hidden),i=f.indexOf(document.activeElement)+(e.shiftKey?-1:1);e.preventDefault();f[(i+f.length)%f.length].focus()}
+});
+$('copy').onclick=async()=>{
+  let ok=true;try{await navigator.clipboard.writeText($('out').value)}catch{$('out').select();ok=document.execCommand('copy')}
+  note(ok?'نُسخ النص.':'تعذر النسخ. حدّد النص وانسخه بنفسك.',!ok);
+};
+$('savetxt').onclick=async()=>{
+  const name=fileName()+'.txt',blob=new Blob(['\ufeff'+$('out').value.replace(/\r?\n/g,'\r\n')],{type:'text/plain'});
+  if(native){
+    try{await send(blob);const saved=new Promise(r=>window.__saved=r);native.save(name);const err=await saved;note(err||'حُفظ باسم «'+name+'»'+(native.toDownloads()?' في مجلد التنزيلات':'')+'.',!!err)}catch(e){note('تعذر الحفظ: '+e.message+'.',true)}
+  }else if(!inside){download(blob,name);note('حُفظ الملف «'+name+'».')}
+  else{const d=await dl;try{if(!d)throw{};await d.save({filename:name,data:blob});note('حُفظ الملف «'+name+'».')}catch(e){note(e.code==='declined'?'لم يُحفظ الملف.':'الحفظ غير متاح هنا. انسخ النص بدل ذلك.',true)}}
+};
+if(native){$('sharetxt').hidden=false;$('sharetxt').onclick=()=>native.shareText($('out').value)}
+window.__back=()=>{if(!$('tx').hidden){closeText();return true}if(!ed)return false;close();return true}; // the app's Back key
 const mark=t=>{for(const l of $('list').children)l.classList.toggle('to',l===t)};
 $('list').ondragstart=e=>{dragId=busy?null:+e.target.closest('li').dataset.id;e.dataTransfer.setData('text/plain','page')};
 $('list').ondragend=()=>{dragId=null;mark()};
@@ -688,8 +775,8 @@ addEventListener('drop',e=>{
   const t=e.target.closest?.('#list li');mark();if(!t||+t.dataset.id===dragId)return;
   const a=[...items],i=a.findIndex(x=>x.id===dragId),j=a.findIndex(x=>x.id===+t.dataset.id);a.splice(j,0,a.splice(i,1)[0]);dragId=null;change(a);
 });
-addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();add(e.clipboardData.files)}});
-for(const f of FIELDS)$(f).addEventListener('input',()=>{if(f==='look')items=items.map(x=>x.doc?look(x):x);save();stale();say('');draw()});
+addEventListener('paste',e=>{if($('tx').hidden&&e.clipboardData.files.length){e.preventDefault();add(e.clipboardData.files)}});
+for(const f of FIELDS)$(f).addEventListener('input',()=>{if(f==='lang')return save();if(f==='look')items=items.map(x=>x.doc?look(x):x);save();stale();say('');draw()});
 try{const s=JSON.parse(localStorage.getItem('img2pdf'))||{};for(const f of FIELDS)if(typeof s[f]==='string'){const o=$(f).value;$(f).value=s[f];if(!$(f).value)$(f).value=o}}catch{}
 draw();
 if(native){
@@ -697,7 +784,7 @@ if(native){
   window.__shared=async()=>{ // pictures sent from the gallery's Share menu
     const got=[];
     for(const f of JSON.parse(native.shared()))try{const r=await fetch(f.url);if(!r.ok)throw 0;got.push(new File([await r.blob()],f.name,{type:f.type}))}catch{say('تعذر استلام '+f.name,true)}
-    while(busy||ed)await new Promise(r=>setTimeout(r,300));
+    while(busy||ed||!$('tx').hidden)await new Promise(r=>setTimeout(r,300));
     add(got);
   };
   window.__shared();

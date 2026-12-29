@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> picker;
     private File incoming, decoded;                 // ما ترسله الصفحة، وما يفكّه أندرويد لها
     private OutputStream sink;
+    private volatile String saving = "";            // اسم الملف الذي يختار المستخدم مكانه
     private volatile Uri pdf;                       // آخر ملف محفوظ
     private final List<Uri> shared = new ArrayList<>();
 
@@ -126,8 +127,8 @@ public class MainActivity extends Activity {
             }
             if (path.equals("/decoded")) return new WebResourceResponse("image/png", null, new FileInputStream(decoded));
             if (path.contains("..")) throw new IOException();
-            String mime = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : path.endsWith(".ttf") ? "font/ttf" : "text/plain";
-            return new WebResourceResponse(mime, path.endsWith(".ttf") ? null : "utf-8", getAssets().open("www" + path));
+            String mime = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" : path.endsWith(".ttf") ? "font/ttf" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".traineddata") ? "application/octet-stream" : "text/plain";
+            return new WebResourceResponse(mime, mime.startsWith("text/") ? "utf-8" : null, getAssets().open("www" + path));
         } catch (IOException | RuntimeException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null); }
     }
 
@@ -161,13 +162,15 @@ public class MainActivity extends Activity {
     private void saved(String error) { call("__saved(" + JSONObject.quote(error) + ")"); }
     private void toast(String m) { runOnUiThread(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show()); }
 
-    private void copyTo(Uri u) throws IOException {
+    private static boolean isPdf(String name) { return name.endsWith(".pdf"); }
+    private static String mimeOf(String name) { return isPdf(name) ? "application/pdf" : "text/plain"; }
+    private void copyTo(Uri u, String name) throws IOException {
         try (InputStream in = new FileInputStream(incoming); OutputStream out = getContentResolver().openOutputStream(u)) {
             if (out == null) throw new IOException();
             byte[] b = new byte[1 << 16];
             for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
         }
-        pdf = u;
+        if (isPdf(name)) pdf = u;
         incoming.delete();
     }
 
@@ -213,8 +216,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void save(String name) {
             try { finish(); } catch (IOException e) { saved("المساحة الفارغة في الجهاز لا تكفي."); return; }
             if (Build.VERSION.SDK_INT < 29) { // قبل أندرويد 10 يختار المستخدم مكان الحفظ، فلا نحتاج إذناً
+                saving = name;
                 runOnUiThread(() -> {
-                    try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf").putExtra(Intent.EXTRA_TITLE, name), SAVE); }
+                    try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mimeOf(name)).putExtra(Intent.EXTRA_TITLE, name), SAVE); }
                     catch (RuntimeException e) { saved("لا يوجد تطبيق ملفات لحفظ الملف."); }
                 });
                 return;
@@ -224,11 +228,11 @@ public class MainActivity extends Activity {
             try {
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                v.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                v.put(MediaStore.Downloads.MIME_TYPE, mimeOf(name));
                 v.put(MediaStore.Downloads.IS_PENDING, 1);
                 u = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (u == null) throw new IOException();
-                copyTo(u);
+                copyTo(u, name);
                 v.clear();
                 v.put(MediaStore.Downloads.IS_PENDING, 0);
                 r.update(u, v, null, null);
@@ -246,6 +250,9 @@ public class MainActivity extends Activity {
             i.setClipData(ClipData.newRawUri("", pdf));
             open(Intent.createChooser(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null), "تعذرت المشاركة");
         }
+        @JavascriptInterface public void shareText(String text) {
+            open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null), "النص طويل على المشاركة. احفظه ملفًا نصيًا");
+        }
         private void open(Intent i, String error) {
             runOnUiThread(() -> { try { startActivity(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); } catch (RuntimeException e) { toast(error); } });
         }
@@ -256,7 +263,7 @@ public class MainActivity extends Activity {
         if (code == SAVE) {
             if (result != RESULT_OK || data == null || data.getData() == null) { saved("لم يُحفظ الملف."); return; }
             Uri u = data.getData();
-            new Thread(() -> { try { copyTo(u); saved(""); } catch (IOException | RuntimeException e) { saved("تعذر الحفظ في هذا المكان."); } }).start();
+            new Thread(() -> { try { copyTo(u, saving); saved(""); } catch (IOException | RuntimeException e) { saved("تعذر الحفظ في هذا المكان."); } }).start();
         }
         if (code != PICK || picker == null) return;
         List<Uri> got = new ArrayList<>();

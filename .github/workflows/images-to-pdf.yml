@@ -18,7 +18,7 @@ jobs:
         with: { gradle-version: 8.14.3 }
       - name: بناء APK
         env:
-          VERSION_CODE: 100${{ github.run_number }} # أعلى دائمًا من 1000، رقم النسخة المنشورة في download
+          VERSION_CODE: 200${{ github.run_number }} # أعلى دائمًا من 2000، رقم النسخة المنشورة في download
           KEYSTORE_BASE64: ${{ secrets.IMG2PDF_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.IMG2PDF_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.IMG2PDF_KEYSTORE_PASSWORD }}

@@ -3,8 +3,8 @@
 set -euo pipefail
 APK=$1; D=$2; PKG=dz.benchetta.img2pdf
 ui() { adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
-fail() { echo "$1"; ui | grep -oE '(text|content-desc)="[^"]+"' | head -40; adb exec-out screencap -p > "$D/fail.png"; adb logcat -d | grep -E "chromium|AndroidRuntime|ANR in" | tail -40; exit 1; }
-wait_for() { for _ in $(seq 1 40); do ui | grep -q "$1" && return 0; sleep 1; done; fail "لم يظهر: $1"; }
+fail() { echo "$1"; ui | grep -oE '(text|content-desc)="[^"]+"' | head -40; adb exec-out screencap -p > "$D/fail.png"; adb logcat -d | grep -E "$PKG|chromium|FATAL|ANR in|lowmemorykiller|am_kill" | grep -v uiautomator | tail -60 | cut -c1-250; exit 1; }
+wait_for() { for _ in $(seq 1 "${2:-40}"); do ui | grep -q "$1" && return 0; sleep 1; done; fail "لم يظهر: $1"; }
 tap() {
   local b
   for _ in $(seq 1 15); do
@@ -38,6 +38,12 @@ tap 'حوّل إلى PDF'; wait_for 'في مجلد التنزيلات'; adb exec
 mkdir -p "$D/out"; adb pull /sdcard/Download/. "$D/out"; ls -l "$D/out"
 tap 'شارك الملف'; sleep 3; adb exec-out screencap -p > "$D/share.png"
 adb shell dumpsys activity activities | grep -qiE 'resolver|chooser' || fail 'لم تفتح نافذة المشاركة'
+adb shell input keyevent KEYCODE_BACK; sleep 1
+# استخراج النص، والتطبيق نفسه بلا إذن إنترنت
+adb shell am force-stop $PKG; share text.png image/png; wait_for text.png
+tap 'استخرج النص'; wait_for '48213' 90; wait_for 'راجع النص'; adb exec-out screencap -p > "$D/text-window.png"
+ui | grep -oE 'text="[^"]*48213[^"]*"' | head -1; ui | grep -q 'الطرف' || fail 'لم يُقرأ النص العربي'
+tap 'احفظه ملفًا نصيًا'; wait_for 'حُفظ باسم'; adb shell ls /sdcard/Download | grep -q 'txt' || fail 'لم يُحفظ ملف النص'
 if adb logcat -d | grep -A15 "Process: $PKG"; then exit 1; fi
 python3 - "$D"/out/*.pdf <<'PY'
 import re, sys
