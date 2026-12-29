@@ -118,7 +118,7 @@ progress{width:100%;accent-color:var(--red)}
 </form>
 </main>
 <div id="tx" role="dialog" aria-modal="true" aria-label="النص المستخرج" hidden>
-<div id="txtop"><label for="lang">لغة النص</label><select id="lang"><option value="ara+fra">العربية والفرنسية</option><option value="ara+eng">العربية والإنجليزية</option><option value="ara">العربية فقط</option><option value="fra">الفرنسية</option><option value="eng">الإنجليزية</option></select></div>
+<div id="txtop"><label for="lang">لغة النص</label><select id="lang"><option value="ara+eng+fra">العربية والفرنسية والإنجليزية</option><option value="ara+eng">العربية والإنجليزية</option><option value="eng+fra">الفرنسية والإنجليزية</option></select></div>
 <p id="txmsg" role="status"></p><progress id="txprog" max="1" value="0"></progress>
 <textarea id="out" dir="auto" aria-label="النص المستخرج"></textarea>
 <div id="txbar"><button type="button" class="main" id="copy">انسخ النص</button><button type="button" id="savetxt">احفظه ملفًا نصيًا</button><button type="button" id="sharetxt" hidden>شارك النص</button><button type="button" id="txno">إغلاق</button></div>
@@ -551,6 +551,7 @@ async function decodeInApp(file){ // HEIC and others that the browser cannot rea
 const OCR={beside:location.protocol!=='file:',dir:new URL('ocr/',location.href).href,seen:new WeakMap()};
 let reader=null; // {lang, worker}
 function script(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=()=>no(Error('load'));document.head.append(e)})}
+// English comes first after Arabic, and never leaves: without it the other models misread digits
 async function getReader(lang,onStep){
   if(reader?.lang===lang)return reader.worker;
   stopReader();

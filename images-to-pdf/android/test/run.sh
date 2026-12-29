@@ -42,7 +42,7 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 # استخراج النص، والتطبيق نفسه بلا إذن إنترنت
 adb shell am force-stop $PKG; share text.png image/png; wait_for text.png
 tap 'استخرج النص'; wait_for '48213' 90; wait_for 'راجع النص'; adb exec-out screencap -p > "$D/text-window.png"
-ui | grep -oE 'text="[^"]*48213[^"]*"' | head -1; ui | grep -q 'الطرف' || fail 'لم يُقرأ النص العربي'
+ui | grep -oE 'text="[^"]*48213[^"]*"' | head -1; ui | grep -qE '(^|[^0-9])48213([^0-9]|$)' || fail 'الرقم غير مطابق'; ui | grep -q 'الطرف' || fail 'لم يُقرأ النص العربي'
 tap 'احفظه ملفًا نصيًا'; wait_for 'حُفظ باسم'; adb shell ls /sdcard/Download | grep -q 'txt' || fail 'لم يُحفظ ملف النص'
 if adb logcat -d | grep -A15 "Process: $PKG"; then exit 1; fi
 python3 - "$D"/out/*.pdf <<'PY'
