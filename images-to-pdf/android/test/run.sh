@@ -4,7 +4,15 @@ set -euo pipefail
 APK=$1; D=$2; PKG=dz.benchetta.img2pdf
 ui() { adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
 fail() { echo "$1"; ui | grep -oE '(text|content-desc)="[^"]+"' | head -40; adb exec-out screencap -p > "$D/fail.png"; adb logcat -d | grep -E "$PKG|chromium|FATAL|ANR in|lowmemorykiller|am_kill" | grep -v uiautomator | tail -60 | cut -c1-250; exit 1; }
-wait_for() { for _ in $(seq 1 "${2:-40}"); do ui | grep -q "$1" && return 0; sleep 1; done; fail "لم يظهر: $1"; }
+wait_for() {
+  local x
+  for _ in $(seq 1 "${2:-40}"); do
+    x=$(ui); grep -q "$1" <<<"$x" && return 0
+    # واجهة المحاكي قد تتجمد وتغطي التطبيق، فنعيده إلى الواجهة كما هو. تجمّد التطبيق نفسه يُفحص من السجل في النهاية
+    if [ -n "$x" ] && ! grep -q "package=\"$PKG\"" <<<"$x"; then echo 'إعادة التطبيق إلى الواجهة'; adb shell am start -a android.intent.action.MAIN -n $PKG/.MainActivity >/dev/null; fi
+    sleep 1
+  done; fail "لم يظهر: $1"
+}
 tap() {
   local b
   for _ in $(seq 1 15); do
@@ -23,6 +31,7 @@ share() { # اسم الملف، نوعه
   adb shell am start -W -a android.intent.action.SEND -d "$u" -t "$2" --eu android.intent.extra.STREAM "$u" --grant-read-uri-permission -n $PKG/.MainActivity
 }
 adb shell settings put global hide_error_dialogs 1
+sleep 20 # يهدأ النظام بعد الإقلاع
 adb install -r "$APK"; adb logcat -c
 share one.jpg image/jpeg; wait_for one.jpg
 share two.heic image/heic; wait_for two.heic
@@ -44,7 +53,7 @@ adb shell am force-stop $PKG; share text.png image/png; wait_for text.png
 tap 'استخرج النص'; wait_for '48213' 90; wait_for 'راجع النص'; adb exec-out screencap -p > "$D/text-window.png"
 ui | grep -oE 'text="[^"]*48213[^"]*"' | head -1; ui | grep -qE '(^|[^0-9])48213([^0-9]|$)' || fail 'الرقم غير مطابق'; ui | grep -q 'الطرف' || fail 'لم يُقرأ النص العربي'
 tap 'احفظه ملفًا نصيًا'; wait_for 'حُفظ باسم'; adb shell ls /sdcard/Download | grep -q 'txt' || fail 'لم يُحفظ ملف النص'
-if adb logcat -d | grep -A15 "Process: $PKG"; then exit 1; fi
+if adb logcat -d | grep -E -A15 "Process: $PKG|ANR in $PKG"; then exit 1; fi
 python3 - "$D"/out/*.pdf <<'PY'
 import re, sys
 b = open(sys.argv[1], 'rb').read()
