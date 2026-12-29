@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>صور إلى PDF</title>
-<meta name="claude:search" content="Arabic image to PDF converter. Pick, drop or paste photos, reorder and rotate the pages, crop and straighten documents by detected edges, choose paper size, margin and quality, then save one PDF. Uncropped JPEG and PNG images are embedded without recompression, on the device. Yellow and red film-box look. Also known as JPG to PDF, photos to PDF, تحويل الصور إلى PDF.">
+<meta name="claude:search" content="Arabic image to PDF converter. Pick, drop or paste photos, reorder and rotate the pages, crop and straighten documents by detected edges, whiten the paper and sharpen the writing, choose paper size, margin and quality, then save one PDF. Uncropped JPEG and PNG images are embedded without recompression, on the device. Yellow and red film-box look. Also known as JPG to PDF, photos to PDF, تحويل الصور إلى PDF.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#1d1712;--soft:#66594d;--desk:#efe9e0;--err:#b01510;--line:#8d8074;--red:#c8201a;--yel:#ffc91f}
@@ -30,7 +30,7 @@ select,input[type=text]{width:100%;border:1px solid var(--line);background:var(-
 #empty svg{width:min(260px,70vw)}
 #empty p{margin:0;color:var(--soft)}
 #bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:20px 14px}
+#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:20px 14px}
 #list li{display:flex;flex-direction:column;justify-content:flex-end}
 .pg{height:210px;display:grid;place-items:center;cursor:grab}
 .pg canvas{max-width:100%;max-height:210px;box-shadow:0 2px 9px #0006;background:#fff}
@@ -38,7 +38,8 @@ li.to .pg{outline:3px solid var(--red)}
 .nm{font-size:13px;color:var(--soft);margin:8px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .nm b{color:var(--ink)}
 .ops{display:flex;justify-content:center;gap:4px}
-.ops button{width:44px;padding:0;display:grid;place-items:center}
+.ops button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ops button{width:42px;padding:0;display:grid;place-items:center}
 .ops svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 form{display:grid;gap:14px;position:sticky;top:16px}
 label{display:grid;gap:4px;font-weight:600}
@@ -61,13 +62,13 @@ progress{width:100%;accent-color:var(--red)}
 #loupe{position:absolute;top:0;width:130px;height:130px;border-radius:50%;border:3px solid #fff;pointer-events:none}
 #edbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 16px 16px}
 #edbar button:not(.main){background:#2f2722;color:#fff}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{position:static}main{padding-bottom:110px}#go:not(:disabled){position:fixed;inset:auto 16px 16px;z-index:2;box-shadow:0 3px 14px #0008}#list{grid-template-columns:repeat(auto-fill,minmax(min(100%,236px),1fr))}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{position:static}main{padding-bottom:110px}#go:not(:disabled){position:fixed;inset:auto 16px 16px;z-index:2;box-shadow:0 3px 14px #0008}#list{grid-template-columns:repeat(auto-fill,minmax(min(100%,274px),1fr))}}
 </style>
 </head>
 <body>
 <header>
 <h1>صور إلى PDF</h1>
-<p>اجمع صورك في ملف PDF واحد بدقتها الأصلية. ويكتشف حواف المستند المصوَّر فيقصّه ويعدّل ميلانه. لا تُرفع الصور إلى أي مكان.</p>
+<p>اجمع صورك في ملف PDF واحد بدقتها الأصلية. ويكتشف حواف المستند المصوَّر فيقصّه ويوضّح كتابته. لا تُرفع الصور إلى أي مكان.</p>
 </header>
 <main>
 <section id="desk" aria-label="الصفحات">
@@ -89,6 +90,9 @@ progress{width:100%;accent-color:var(--red)}
 </div>
 </section>
 <form id="opts">
+<label>كتابة المستندات
+<select id="look"><option value="color">واضحة بالألوان</option><option value="bw">أبيض وأسود</option></select>
+<small>تبييض الورقة وإزالة الظلال وتغميق الكتابة، لكل صفحة زرّ <bdi>A</bdi> فيها مفعّل.</small></label>
 <label>الجودة
 <select id="quality"><option value="full">أصلية، بلا أي فقدان</option><option value="high">عالية، بحجم أصغر</option><option value="mail">خفيفة للإرسال</option></select>
 <small id="qnote"></small></label>
@@ -116,9 +120,9 @@ progress{width:100%;accent-color:var(--red)}
 {
 const $=i=>document.getElementById(i), enc=new TextEncoder(), MM=72/25.4;
 const PAPER={a4:[210,297],a3:[297,420],a5:[148,210],letter:[215.9,279.4]};
-const NOTE={full:'تدخل صور JPEG وPNG إلى الملف كما هي دون إعادة ضغط. الصيغ الأخرى تُحفظ بلا فقدان وقد يكبر حجمها. الصفحات المقصوصة تُحفظ بدقتها الكاملة وجودة 95%.',high:'ضغط JPEG بجودة 92%، والضلع الأطول حتى 3508 بكسل (300 نقطة في البوصة على A4).',mail:'ضغط JPEG بجودة 80%، والضلع الأطول حتى 1754 بكسل.'};
+const NOTE={full:'تدخل صور JPEG وPNG إلى الملف كما هي دون إعادة ضغط. الصيغ الأخرى تُحفظ بلا فقدان وقد يكبر حجمها. المستندات المقصوصة أو الموضَّحة تُحفظ بدقتها الكاملة وجودة 95%.',high:'ضغط JPEG بجودة 92%، والضلع الأطول حتى 3508 بكسل (300 نقطة في البوصة على A4).',mail:'ضغط JPEG بجودة 80%، والضلع الأطول حتى 1754 بكسل.'};
 const Q={high:[.92,3508],mail:[.8,1754]};
-const FIELDS=['quality','size','orient','margin','name'];
+const FIELDS=['look','quality','size','orient','margin','name'];
 let items=[], hist=[], busy=false, last=null, dragId=null, uid=0;
 
 /* ---------- reading images ---------- */
@@ -187,8 +191,7 @@ function paint(im,w,h){
 const free=c=>{c.width=c.height=0};
 
 /* ---------- document edges ---------- */
-// Finds the four corners of a sheet in an RGBA picture (about 320 px): [TL,TR,BR,BL] as fractions, or null.
-function detect(px,w,h){
+function edges(px,w,h){ // strongest colour step at every pixel, with its direction
   const N=w*h,mag=new Float32Array(N),dx=new Float32Array(N),dy=new Float32Array(N),lum=new Float32Array(N);
   for(let c=0;c<3;c++){
     let a=new Float32Array(N),b=new Float32Array(N);for(let i=0;i<N;i++)a[i]=px[i*4+c];
@@ -202,7 +205,11 @@ function detect(px,w,h){
       if(m>mag[i]){mag[i]=m;dx[i]=gx/m;dy[i]=gy/m}
     }
   }
-  const T=Math.max(2.5,Float32Array.from(mag).sort()[Math.floor(N*.75)]);
+  return{mag,dx,dy,lum,T:Math.max(2.5,Float32Array.from(mag).sort()[Math.floor(N*.75)])};
+}
+// Finds the four corners of a sheet in an RGBA picture (about 320 px): [TL,TR,BR,BL] as fractions, or null.
+function detect(px,w,h){
+  const N=w*h,{mag,dx,dy,lum,T}=edges(px,w,h);
   // Hough vote: each thin edge pixel votes only for lines that match its own direction
   const D=Math.ceil(Math.hypot(w,h)),R=D+1,acc=new Float32Array(180*R),cos=[],sin=[];
   for(let t=0;t<180;t++){cos[t]=Math.cos(t*Math.PI/180);sin[t]=Math.sin(t*Math.PI/180)}
@@ -253,10 +260,34 @@ function detect(px,w,h){
     if(score>top){top=score;best={q,l:[U,Rr,B,L],mean}}
   }
   if(!best||top<.5)return null;
-  // Refine: fit each side again to the exact edge position
-  const fit=best.l.map((l,e)=>{
+  // Where both neighbours of a side run on to another edge further out, the sheet reaches that far (coloured headers)
+  const tidy=()=>{best.l=best.l.map((l,e)=>fitLine(l,best.q[e],best.q[(e+1)%4],mag,T,w,h));best.q=[[3,0],[1,0],[1,2],[3,2]].map(([a,b])=>cross(best.l[a],best.l[b]))};
+  tidy();
+  for(let e=0;e<4;e++){
+    const set=e%2?V:H,prev=(e+3)%4,next=(e+1)%4;let pick=null,most=0;
+    for(let l of set){
+      if(l.edge)continue;
+      let a=cross(best.l[prev],l),b=cross(best.l[next],l);if(!a||!b)continue;
+      l=fitLine(l,a,b,mag,T,w,h);a=cross(best.l[prev],l);b=cross(best.l[next],l);if(!a||!b||[a,b].some(p=>p[0]<-3||p[1]<-3||p[0]>w+3||p[1]>h+3))continue;
+      const p=best.q[e],q=best.q[next],o=best.q[prev],out=(p[0]-o[0])*(a[0]-p[0])+(p[1]-o[1])*(a[1]-p[1]);
+      const n=best.q[(e+2)%4],out2=(q[0]-n[0])*(b[0]-q[0])+(q[1]-n[1])*(b[1]-q[1]);
+      if(out<=0||out2<=0||Math.hypot(a[0]-p[0],a[1]-p[1])<8||Math.hypot(b[0]-q[0],b[1]-q[1])<8)continue;
+      const s=side(l,a,b)[0],v=Math.min(side(best.l[prev],p,a)[0],side(best.l[next],q,b)[0]);
+      if(s>.6&&v>.7&&s+v>most){most=s+v;pick=[l,a,b]}
+    }
+    if(pick){best.l[e]=pick[0];best.q[e]=pick[1];best.q[next]=pick[2];tidy()}
+  }
+  return refine(best.l,best.q,mag,T,w,h).map(([x,y])=>[(x+.5)/w,(y+.5)/h]);
+}
+// Fits each side again to the exact position of the edge.
+function refine(lines,quad,mag,T,w,h){
+  const cross=(l,m)=>{const d=l.a*m.b-m.a*l.b;return[(l.rho*m.b-m.rho*l.b)/d,(l.a*m.rho-m.a*l.rho)/d]};
+  const fit=lines.map((l,e)=>fitLine(l,quad[e],quad[(e+1)%4],mag,T,w,h));
+  return[[3,0],[1,0],[1,2],[3,2]].map(([a,b])=>cross(fit[a],fit[b]));
+}
+function fitLine(l,p,q,mag,T,w,h){
     if(l.edge)return l;
-    const p=best.q[e],q=best.q[(e+1)%4],n=Math.round(Math.hypot(q[0]-p[0],q[1]-p[1]));let pts=[];
+  const n=Math.round(Math.hypot(q[0]-p[0],q[1]-p[1]));let pts=[];
     for(let k=Math.ceil(n*.04);k<n*.96;k++){
       const x=p[0]+(q[0]-p[0])*k/n,y=p[1]+(q[1]-p[1])*k/n,g=o=>{const X=x+l.a*o,Y=y+l.b*o,x0=Math.floor(X),y0=Math.floor(Y);if(x0<1||y0<1||x0>=w-2||y0>=h-2)return 0;const i=y0*w+x0,u=X-x0,t=Y-y0;return(mag[i]*(1-u)+mag[i+1]*u)*(1-t)+(mag[i+w]*(1-u)+mag[i+w+1]*u)*t};
       let bo=0,bm=0;for(let o=-4;o<=4;o+=.5){const m=g(o);if(m>bm){bm=m;bo=o}}
@@ -272,13 +303,16 @@ function detect(px,w,h){
       const t=.5*Math.atan2(2*xy,xx-yy)+Math.PI/2;r={a:Math.cos(t),b:Math.sin(t)};if(r.a*l.a+r.b*l.b<0){r.a=-r.a;r.b=-r.b}r.rho=mx*r.a+my*r.b;
     }
     return r;
-  });
-  const q=[[3,0],[1,0],[1,2],[3,2]].map(([a,b],i)=>cross(fit[a],fit[b])||best.q[i]);
-  return q.map(([x,y])=>[Math.min(1,Math.max(0,(x+.5)/w)),Math.min(1,Math.max(0,(y+.5)/h))]);
 }
 function findEdges(it){
-  const b=it.base.thumb,k=Math.min(1,320/Math.max(b.width,b.height)),c=paint(b,Math.round(b.width*k),Math.round(b.height*k));
-  const q=detect(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height);free(c);return q;
+  const at=n=>{const b=it.base.thumb,k=Math.min(1,n/Math.max(b.width,b.height)),c=paint(b,Math.round(b.width*k),Math.round(b.height*k)),r=[c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height];free(c);return r};
+  let q=detect(...at(320));if(!q)return null;
+  const[px,w,h]=at(800),g=edges(px,w,h),p=q.map(([x,y])=>[x*w-.5,y*h-.5]); // once more on a finer picture
+  const lines=p.map((a,i)=>{const b=p[(i+1)%4],n=Math.hypot(b[0]-a[0],b[1]-a[1]),l={a:(a[1]-b[1])/n,b:(b[0]-a[0])/n};l.rho=a[0]*l.a+a[1]*l.b;
+    l.edge=[0,1].some(z=>Math.max(Math.abs(q[i][z]),Math.abs(q[(i+1)%4][z]))<.006||Math.min(q[i][z],q[(i+1)%4][z])>.994);return l});
+  q=refine(lines,p,g.mag,g.T,w,h);
+  const cx=q.reduce((s,v)=>s+v[0],0)/4,cy=q.reduce((s,v)=>s+v[1],0)/4,z=1-3/Math.max(w,h); // a hair inside the edge
+  return q.map(([x,y])=>[Math.min(1,Math.max(0,(cx+(x-cx)*z+.5)/w)),Math.min(1,Math.max(0,(cy+(y-cy)*z+.5)/h))]);
 }
 // True size of the flat sheet: undoes the perspective from the vanishing points (Zhang and He's method).
 function sheetSize(q,W,H){
@@ -313,10 +347,84 @@ function warp(src,q,W,H){
   }
   return out;
 }
+// Makes a photographed sheet read like a scan: even white paper, no shadows, dark sharp ink. mode: color or bw.
+function clarify(src,mode,trim){
+  const W=src.width,H=src.height,x=src.getContext('2d'),long=Math.max(W,H);
+  // 1. Paper colour on a coarse grid
+  const small=Math.min(1,900/long),sw=Math.max(1,Math.round(W*small)),sh=Math.max(1,Math.round(H*small)),tiny=paint(src,sw,sh),d=tiny.getContext('2d').getImageData(0,0,sw,sh).data;free(tiny);
+  const cell=16,gw=Math.max(2,Math.ceil(sw/cell)),gh=Math.max(2,Math.ceil(sh/cell)),G=gw*gh,bg=new Float32Array(G*3);
+  const L=(a,i)=>.3*a[i]+.59*a[i+1]+.11*a[i+2];
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+    const v=[];for(let y=Math.max(0,gy*cell-4);y<Math.min(sh,gy*cell+cell+4);y++)for(let X=Math.max(0,gx*cell-4);X<Math.min(sw,gx*cell+cell+4);X++)v.push((y*sw+X)*4);
+    if(!v.length)v.push((Math.min(sh-1,gy*cell)*sw+Math.min(sw-1,gx*cell))*4);
+    v.sort((a,b)=>L(d,b)-L(d,a));const from=Math.floor(v.length*.05),to=Math.max(from+1,Math.floor(v.length*.3));
+    for(let c=0;c<3;c++){let t=0;for(let i=from;i<to;i++)t+=d[v[i]+c];bg[(gy*gw+gx)*3+c]=Math.max(1,t/(to-from))}
+  }
+  // The usual paper colour; cells with another tint, or far darker, are pictures or coloured bands and not paper
+  const ids=[...Array(G).keys()].sort((a,b)=>L(bg,b*3)-L(bg,a*3)),ref=[0,1,2].map(c=>{const v=ids.slice(0,Math.ceil(G*.5)).map(i=>bg[i*3+c]).sort((a,b)=>a-b);return v[v.length>>1]});
+  let ok=new Uint8Array(G);
+  for(let i=0;i<G;i++){const q=ref.map((v,c)=>bg[i*3+c]/v),m=(q[0]+q[1]+q[2])/3;ok[i]=m>.38&&(Math.max(...q)-Math.min(...q))/m<.2?1:0}
+  if(ok.reduce((a,b)=>a+b,0)<G*.15)ok.fill(1);
+  for(let n=0;n<gw+gh&&ok.includes(0);n++){ // fill those from the paper around them
+    const was=ok.slice();
+    for(let y=0;y<gh;y++)for(let X=0;X<gw;X++){const i=y*gw+X;if(was[i])continue;let k=0,t=[0,0,0];
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const Y=y+a,Z=X+b,j=Y*gw+Z;if(Y<0||Z<0||Y>=gh||Z>=gw||!was[j])continue;k++;for(let c=0;c<3;c++)t[c]+=bg[j*3+c]}
+      if(k){for(let c=0;c<3;c++)bg[i*3+c]=t[c]/k;ok[i]=1}}
+  }
+  const cellAt=(X,Y)=>{ // smooth paper colour at a point of the small picture
+    const u=Math.min(gw-1.001,Math.max(0,X/cell-.5)),v=Math.min(gh-1.001,Math.max(0,Y/cell-.5)),a=u|0,b=v|0,f=u-a,g=v-b,i=(b*gw+a)*3,o=[];
+    for(let c=0;c<3;c++)o[c]=(bg[i+c]*(1-f)+bg[i+3+c]*f)*(1-g)+(bg[i+gw*3+c]*(1-f)+bg[i+gw*3+3+c]*f)*g;return o};
+  // 2. How dark the ink is, against the paper, and how grainy the paper is
+  const hist=new Uint32Array(101);
+  for(let y=0;y<sh;y+=2)for(let X=0;X<sw;X+=2){const i=(y*sw+X)*4,p=cellAt(X,y);hist[Math.min(100,Math.round(100*(.3*d[i]/p[0]+.59*d[i+1]/p[1]+.11*d[i+2]/p[2])))]++}
+  let ink=0,n=0;for(let i=0;i<72;i++)ink+=hist[i];let black=.3;for(let i=0;i<72;i++){n+=hist[i];if(ink&&n>=ink*.25){black=i/100;break}}
+  black=Math.min(.55,Math.max(.12,black));const white=.86;
+  // 3. Every pixel: divide by the paper, sharpen, stretch
+  const out=document.createElement('canvas');out.width=W;out.height=H;const x2=out.getContext('2d',{willReadFrequently:true}),S=192,R=Math.max(1,Math.round(long/2200)),amt=mode==='bw'?.9:.8;
+  const lo=mode==='bw'?black+(white-black)*.42:black,hi=mode==='bw'?black+(white-black)*.82:white;
+  for(let y0=0;y0<H;y0+=S){
+    const top=Math.max(0,y0-R),n=Math.min(S,H-y0),end=Math.min(H,y0+n+R),a=x.getImageData(0,top,W,end-top).data,im=x2.createImageData(W,n),o=im.data;
+    const l=new Float32Array(W*(end-top));for(let i=0;i<l.length;i++)l[i]=.3*a[i*4]+.59*a[i*4+1]+.11*a[i*4+2];
+    for(let r=0;r<n;r++){
+      const Y=y0+r,up=(Math.max(top,Y-R)-top)*W,me=(Y-top)*W,dn=(Math.min(end-1,Y+R)-top)*W;let P,Q,xa=0,xb=-1;
+      for(let X=0;X<W;X++){
+        if(X>xb){xa=X;xb=Math.min(W,X+16);P=cellAt(xa*small,Y*small);Q=cellAt(xb*small,Y*small);Q=Q.map((v,c)=>(v-P[c])/(xb-xa))}
+        const e=X<R?0:X-R,f=X>=W-R?W-1:X+R,i=me+X,j=i*4,t=X-xa;
+        const blur=(l[up+e]+l[up+f]+l[dn+e]+l[dn+f]+2*(l[up+X]+l[dn+X]+l[me+e]+l[me+f])+4*l[i])/16,add=amt*(l[i]-blur);
+        const k=(r*W+X)*4;let A=(a[j]+add)/(P[0]+Q[0]*t),B=(a[j+1]+add)/(P[1]+Q[1]*t),C=(a[j+2]+add)/(P[2]+Q[2]*t);
+        if(mode==='bw')A=B=C=.3*A+.59*B+.11*C;
+        else{ // faint tints of the paper and camera go, real colours stay
+          const m=.3*A+.59*B+.11*C,s=Math.max(A,B,C)-Math.min(A,B,C),z=s<.1?0:s>.22?1:(s-.1)/.12;
+          // grey ink goes towards black; coloured ink darkens less and keeps its hue
+          const b=lo*(1-.45*z),v=Math.min(1,Math.max(0,(m-b)/(hi-b))),t2=v*(1-.45*(1-v)*(1-.4*z));A=t2+(A-m)*z;B=t2+(B-m)*z;C=t2+(C-m)*z}
+        if(mode==='bw')A=B=C=(A-lo)/(hi-lo);
+        o[k]=255*A;o[k+1]=255*B;o[k+2]=255*C;o[k+3]=255;
+      }
+    }
+    x2.putImageData(im,0,y0);
+  }
+  if(trim)sweep(out);
+  return out;
+}
+// Whitens leftovers of the table along the edges: dark runs that start at the edge and soon meet clean paper.
+// Longer runs (a coloured header, a ruled line) belong to the sheet and stay.
+function sweep(c){
+  const x=c.getContext('2d'),W=c.width,H=c.height,m=Math.max(3,Math.round(Math.max(W,H)*.02)),need=Math.max(2,m>>2);
+  if(m*3>Math.min(W,H))return;
+  const band=(X,Y,w,h,along,step,start)=>{ // along: length of the edge, start(i): outermost pixel, step: inward
+    const im=x.getImageData(X,Y,w,h),d=im.data;
+    for(let i=0;i<along;i++){const s=start(i);let last=-1,clean=0,k=0;
+      for(;k<m&&clean<need;k++){const p=(s+step*k)*4;if(d[p]+d[p+1]+d[p+2]<690){last=k;clean=0}else clean++}
+      if(clean>=need)for(k=0;k<=last+1;k++){const p=(s+step*k)*4;d[p]=d[p+1]=d[p+2]=255}}
+    x.putImageData(im,X,Y)};
+  band(0,0,W,m,W,W,i=>i);band(0,H-m,W,m,W,-W,i=>(m-1)*W+i);
+  band(0,0,m,H,H,1,i=>i*m);band(W-m,0,m,H,H,-1,i=>i*m+m-1);
+}
+function look(it){return it.doc?{...it,thumb:clarify(it.flat,$('look').value,!!it.quad)}:{...it,thumb:it.flat}}
 function crop(it,quad){ // quad null: the whole picture again
-  const b=it.base;if(!quad)return{...it,quad:null,w:b.w,h:b.h,thumb:b.thumb};
-  const[w,h]=sheetSize(quad,b.w,b.h),k=Math.min(1,480/Math.max(w,h));
-  return{...it,quad,w,h,thumb:warp(b.thumb,quad,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)))};
+  const b=it.base;if(!quad)return look({...it,quad:null,doc:false,w:b.w,h:b.h,flat:b.thumb});
+  const[w,h]=sheetSize(quad,b.w,b.h),k=Math.min(1,700/Math.max(w,h));
+  return look({...it,quad,doc:it.quad?it.doc:true,w,h,flat:warp(b.thumb,quad,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)))});
 }
 
 /* ---------- page geometry, shared by the preview and the PDF ---------- */
@@ -357,7 +465,7 @@ async function makePdf(list,mode,title,tick){
     tick(k);
     const b=new Uint8Array(await it.file.arrayBuffer());
     let dict,data,orient=1,W,H;
-    const jpg=it.quad?null:isJpeg(b)?readJpeg(b):null, png=!it.quad&&!jpg&&isPng(b)?readPng(b):null;
+    const redraw=it.quad||it.doc,jpg=redraw?null:isJpeg(b)?readJpeg(b):null, png=!redraw&&!jpg&&isPng(b)?readPng(b):null;
     const useJpg=()=>{const cs=jpg.icc?profile(jpg.icc,jpg.n):DEV[jpg.n];
       dict='/ColorSpace'+(cs[0]==='['?cs:' '+cs)+'/BitsPerComponent 8/Filter/DCTDecode'+(jpg.n===4&&jpg.adobe?'/Decode[1 0 1 0 1 0 1 0]':'');
       data=jpg.parts;orient=jpg.orient;W=jpg.w;H=jpg.h};
@@ -371,14 +479,15 @@ async function makePdf(list,mode,title,tick){
     }else{
       let im=await open(it.file);const lim=mode==='full'?1:Math.min(1,Q[mode][1]/Math.max(it.w,it.h));
       W=Math.max(1,Math.round(it.w*lim));H=Math.max(1,Math.round(it.h*lim));
-      if(it.quad){ // flatten the sheet at full size first (up to 32 megapixels of source)
-        const k=Math.min(1,Math.sqrt(32e6/(it.base.w*it.base.h))),full=paint(im,Math.round(it.base.w*k),Math.round(it.base.h*k));
-        im=warp(full,it.quad,Math.max(1,Math.round(it.w*k)),Math.max(1,Math.round(it.h*k)));free(full);
+      if(redraw){ // work on the sheet at full size first (up to 32 megapixels of source)
+        const k=Math.min(1,Math.sqrt(32e6/(it.base.w*it.base.h))),full=paint(im,Math.round(it.base.w*k),Math.round(it.base.h*k));im=full;
+        if(it.quad){im=warp(full,it.quad,Math.max(1,Math.round(it.w*k)),Math.max(1,Math.round(it.h*k)));free(full)}
+        if(it.doc){await new Promise(r=>setTimeout(r));const flat=im;im=clarify(flat,$('look').value,!!it.quad);free(flat)}
         if(mode==='full'){W=im.width;H=im.height}
       }
-      const c=paint(im,W,H);if(it.quad)free(im);
+      const c=paint(im,W,H);if(redraw)free(im);
       if(!c.getContext('2d').getImageData(0,0,1,1).data[3])throw Error('الصورة أكبر من ذاكرة هذا المتصفح');
-      if(mode==='full'&&!it.quad){
+      if(mode==='full'&&!redraw){
         data=[await deflate(rows(c))];
         dict='/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/FlateDecode/DecodeParms<</Predictor 15/Colors 3/BitsPerComponent 8/Columns '+W+'>>';
       }else{
@@ -430,14 +539,14 @@ const save=()=>{try{localStorage.setItem('img2pdf',JSON.stringify(Object.fromEnt
 const stale=()=>{last=null;$('again').hidden=$('after').hidden=true};
 function change(next){hist.push(items);if(hist.length>50)hist.shift();items=next;stale();say('');draw()}
 const icon=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
-const OPS=[['prev','قدّم الصفحة','M9 5l7 7-7 7'],['rot','أدر الصفحة','M20 11a8 8 0 1 0-2.3 6.6M20 4v7h-7'],['crop','حدّد حواف المستند','M7 3v14h14M3 7h14v14'],['del','احذف الصفحة','M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],['next','أخّر الصفحة','M15 5l-7 7 7 7']];
+const OPS=[['prev','قدّم الصفحة','M9 5l7 7-7 7'],['rot','أدر الصفحة','M20 11a8 8 0 1 0-2.3 6.6M20 4v7h-7'],['crop','حدّد حواف المستند','M7 3v14h14M3 7h14v14'],['ink','وضّح الكتابة','M5 20L12 4l7 16M8 14h8'],['del','احذف الصفحة','M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],['next','أخّر الصفحة','M15 5l-7 7 7 7']];
 function draw(){
   $('empty').hidden=items.length>0;$('work').hidden=!items.length&&!hist.length;
   $('list').replaceChildren(...items.map((it,i)=>{
     const li=document.createElement('li');li.dataset.id=it.id;
     li.innerHTML='<div class="pg" draggable="true"><canvas></canvas></div><p class="nm"><b></b> <bdi></bdi></p><div class="ops">'+OPS.map(o=>'<button type="button" data-op="'+o[0]+'" title="'+o[1]+'" aria-label="'+o[1]+' '+(i+1)+'">'+icon(o[2])+'</button>').join('')+'</div>';
     li.querySelector('b').textContent=i+1;li.querySelector('bdi').textContent=it.name;li.querySelector('.nm').title=it.name+' '+it.w+'×'+it.h;
-    li.querySelector('[data-op=prev]').disabled=!i;li.querySelector('[data-op=next]').disabled=i===items.length-1;
+    li.querySelector('[data-op=ink]').setAttribute('aria-pressed',it.doc);li.querySelector('[data-op=prev]').disabled=!i;li.querySelector('[data-op=next]').disabled=i===items.length-1;
     const g=geom(it),k=420/Math.max(g.pw,g.ph),c=li.querySelector('canvas');c.width=Math.max(1,g.pw*k);c.height=Math.max(1,g.ph*k);
     c.style.aspectRatio=c.width+'/'+c.height;c.style.height=c.height/2+'px';c.style.width='auto';
     const x=c.getContext('2d'),s=it.rot%2,w=(s?g.h:g.w)*k,h=(s?g.w:g.h)*k;
@@ -458,7 +567,7 @@ async function add(files){
       let w=im.naturalWidth,h=im.naturalHeight;
       if(file.type==='image/svg+xml'){const k=Math.max(1,3508/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k)}
       const k=Math.min(1,800/Math.max(w,h)),thumb=paint(im,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));
-      ok.push({id:++uid,file,name:file.name||'صورة ملصقة',w,h,rot:0,thumb,base:{w,h,thumb},quad:null});
+      ok.push({id:++uid,file,name:file.name||'صورة ملصقة',w,h,rot:0,thumb,flat:thumb,base:{w,h,thumb},quad:null,doc:false});
     }catch{bad.push(file.name)}
   }
   lock(false);if(ok.length)change([...items,...ok]);
@@ -500,12 +609,13 @@ $('pick').onclick=$('more').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';add(f)};
 $('sort').onclick=()=>change([...items].sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})));
 $('clear').onclick=()=>change([]);
-$('undo').onclick=()=>{items=hist.pop();stale();say('');draw()};
+$('undo').onclick=()=>{items=hist.pop().map(x=>x.doc?look(x):x);stale();say('');draw()};
 $('list').onclick=e=>{
   const b=e.target.closest('[data-op]');if(!b||busy)return;
   const id=+b.closest('li').dataset.id,i=items.findIndex(x=>x.id===id),op=b.dataset.op,a=[...items];
   if(op==='crop')return edit(items[i],b);
-  if(op==='del')a.splice(i,1);
+  if(op==='ink')a[i]=look({...a[i],doc:!a[i].doc});
+  else if(op==='del')a.splice(i,1);
   else if(op==='rot')a[i]={...a[i],rot:(a[i].rot+1)%4};
   else{const j=op==='prev'?i-1:i+1;[a[i],a[j]]=[a[j],a[i]]}
   change(a);$('list').querySelector('[data-id="'+id+'"] [data-op='+op+']')?.focus();
@@ -579,7 +689,7 @@ addEventListener('drop',e=>{
   const a=[...items],i=a.findIndex(x=>x.id===dragId),j=a.findIndex(x=>x.id===+t.dataset.id);a.splice(j,0,a.splice(i,1)[0]);dragId=null;change(a);
 });
 addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault();add(e.clipboardData.files)}});
-for(const f of FIELDS)$(f).addEventListener('input',()=>{save();stale();say('');draw()});
+for(const f of FIELDS)$(f).addEventListener('input',()=>{if(f==='look')items=items.map(x=>x.doc?look(x):x);save();stale();say('');draw()});
 try{const s=JSON.parse(localStorage.getItem('img2pdf'))||{};for(const f of FIELDS)if(typeof s[f]==='string'){const o=$(f).value;$(f).value=s[f];if(!$(f).value)$(f).value=o}}catch{}
 draw();
 if(native){
