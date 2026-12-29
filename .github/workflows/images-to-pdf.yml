@@ -1,0 +1,37 @@
+name: صور إلى PDF
+on:
+  push: { branches: [main, 'claude/**'], paths: ['images-to-pdf/**', .github/workflows/images-to-pdf.yml] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - name: بناء APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_BASE64: ${{ secrets.IMG2PDF_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.IMG2PDF_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.IMG2PDF_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: img2pdf
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"; export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"; fi
+          cd images-to-pdf/android && gradle --no-daemon assembleRelease
+          mkdir -p "$RUNNER_TEMP/t" && cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/t/Images-to-PDF.apk"
+          pip install -q pillow pillow-heif && python3 test/photos.py "$RUNNER_TEMP/t"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: تشغيله على محاكي أندرويد
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: 'bash images-to-pdf/android/test/run.sh "$RUNNER_TEMP/t/Images-to-PDF.apk" "$RUNNER_TEMP/t"' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: images-to-pdf, path: '${{ runner.temp }}/t' }

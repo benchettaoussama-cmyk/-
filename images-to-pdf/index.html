@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>صور إلى PDF</title>
-<meta name="claude:search" content="Arabic image to PDF converter. Pick, drop or paste photos, reorder and rotate the pages, choose paper size, margin and quality, then save one PDF. JPEG and PNG images are embedded without recompression, on the device. Yellow and red film-box look. Also known as JPG to PDF, photos to PDF, تحويل الصور إلى PDF.">
+<meta name="claude:search" content="Arabic image to PDF converter. Pick, drop or paste photos, reorder and rotate the pages, crop and straighten documents by detected edges, choose paper size, margin and quality, then save one PDF. Uncropped JPEG and PNG images are embedded without recompression, on the device. Yellow and red film-box look. Also known as JPG to PDF, photos to PDF, تحويل الصور إلى PDF.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1714);--ink:light-dark(#1d1712,#f8f1e6);--soft:light-dark(#66594d,#c3b5a4);--desk:light-dark(#efe9e0,#2a2420);--line:light-dark(#8d8074,#8d8074);--red:#c8201a;--yel:#ffc91f}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#fff;--ink:#1d1712;--soft:#66594d;--desk:#efe9e0;--err:#b01510;--line:#8d8074;--red:#c8201a;--yel:#ffc91f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1b1714;--ink:#f8f1e6;--soft:#c3b5a4;--desk:#2a2420;--err:#ff9a8f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1b1714;--ink:#f8f1e6;--soft:#c3b5a4;--desk:#2a2420;--err:#ff9a8f}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Alexandria,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
@@ -29,7 +30,7 @@ select,input[type=text]{width:100%;border:1px solid var(--line);background:var(-
 #empty svg{width:min(260px,70vw)}
 #empty p{margin:0;color:var(--soft)}
 #bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:20px 14px}
+#list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:20px 14px}
 #list li{display:flex;flex-direction:column;justify-content:flex-end}
 .pg{height:210px;display:grid;place-items:center;cursor:grab}
 .pg canvas{max-width:100%;max-height:210px;box-shadow:0 2px 9px #0006;background:#fff}
@@ -43,16 +44,30 @@ form{display:grid;gap:14px;position:sticky;top:16px}
 label{display:grid;gap:4px;font-weight:600}
 small{font-weight:400;font-size:14px;color:var(--soft);line-height:1.5}
 form .main{min-height:54px;font-size:18px}
+#after{display:flex;gap:8px}#after button{flex:1}
 #msg{margin:0;overflow-wrap:anywhere}
-#msg.bad{color:light-dark(#b01510,#ff9a8f)}
+#msg.bad{color:var(--err)}
 progress{width:100%;accent-color:var(--red)}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{position:static}main{padding-bottom:110px}#go:not(:disabled){position:fixed;inset:auto 16px 16px;z-index:2;box-shadow:0 3px 14px #0008}#list{grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}}
+#ed{position:fixed;top:0;left:0;right:0;bottom:0;z-index:5;background:#17120f;color:#fff;display:flex;flex-direction:column}
+#edmsg{margin:0;padding:12px 16px;text-align:center}
+#stage{flex:1;min-height:0;position:relative;margin:8px 26px;display:grid;place-items:center;direction:ltr}
+#fit{position:relative;touch-action:none}
+#pic{display:block;width:100%;height:100%}
+#fit svg{position:absolute;top:0;left:0;width:100%;height:100%}
+#shade{fill:#000;fill-opacity:.55;fill-rule:evenodd}
+#rim{fill:none;stroke:#ffc91f;stroke-width:3;vector-effect:non-scaling-stroke}
+.dot{position:absolute;width:48px;height:48px;min-height:0;margin:-24px;padding:0;border:0;background:none;touch-action:none;cursor:grab}
+.dot::after{content:"";position:absolute;top:12px;left:12px;width:24px;height:24px;border-radius:50%;background:#c8201a;border:3px solid #fff;box-shadow:0 0 5px #000}
+#loupe{position:absolute;top:0;width:130px;height:130px;border-radius:50%;border:3px solid #fff;pointer-events:none}
+#edbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 16px 16px}
+#edbar button:not(.main){background:#2f2722;color:#fff}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{position:static}main{padding-bottom:110px}#go:not(:disabled){position:fixed;inset:auto 16px 16px;z-index:2;box-shadow:0 3px 14px #0008}#list{grid-template-columns:repeat(auto-fill,minmax(min(100%,236px),1fr))}}
 </style>
 </head>
 <body>
 <header>
 <h1>صور إلى PDF</h1>
-<p>اجمع صورك في ملف PDF واحد بدقتها الأصلية. كل شيء يتم على جهازك، ولا تُرفع الصور إلى أي مكان.</p>
+<p>اجمع صورك في ملف PDF واحد بدقتها الأصلية. ويكتشف حواف المستند المصوَّر فيقصّه ويعدّل ميلانه. لا تُرفع الصور إلى أي مكان.</p>
 </header>
 <main>
 <section id="desk" aria-label="الصفحات">
@@ -65,6 +80,7 @@ progress{width:100%;accent-color:var(--red)}
 <div id="work" hidden>
 <div id="bar">
 <button type="button" class="main" id="more">أضف صورًا</button>
+<button type="button" id="auto">اكتشف حواف المستندات</button>
 <button type="button" id="sort">رتّب بالاسم</button>
 <button type="button" id="undo">تراجع</button>
 <button type="button" id="clear">أفرغ الكل</button>
@@ -88,13 +104,19 @@ progress{width:100%;accent-color:var(--red)}
 <progress id="prog" hidden></progress>
 <p id="msg" role="status"></p>
 <button type="button" id="again" hidden>احفظ الملف مرة أخرى</button>
+<div id="after" hidden><button type="button" id="view">افتح الملف</button><button type="button" id="share">شارك الملف</button></div>
 </form>
 </main>
+<div id="ed" role="dialog" aria-modal="true" aria-label="حواف المستند" hidden>
+<p id="edmsg" role="status"></p>
+<div id="stage"><div id="fit"><canvas id="pic"></canvas><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="shade"/><path id="rim"/></svg><button type="button" class="dot" aria-label="الزاوية العليا اليسرى"></button><button type="button" class="dot" aria-label="الزاوية العليا اليمنى"></button><button type="button" class="dot" aria-label="الزاوية السفلى اليمنى"></button><button type="button" class="dot" aria-label="الزاوية السفلى اليسرى"></button></div><canvas id="loupe" width="260" height="260" hidden></canvas></div>
+<div id="edbar"><button type="button" class="main" id="edok">قص</button><button type="button" id="edauto">اكتشف الحواف</button><button type="button" id="edall">الصورة كاملة</button><button type="button" id="edno">إلغاء</button></div>
+</div>
 <script>
 {
 const $=i=>document.getElementById(i), enc=new TextEncoder(), MM=72/25.4;
 const PAPER={a4:[210,297],a3:[297,420],a5:[148,210],letter:[215.9,279.4]};
-const NOTE={full:'تدخل صور JPEG وPNG إلى الملف كما هي دون إعادة ضغط. الصيغ الأخرى تُحفظ بلا فقدان وقد يكبر حجمها.',high:'ضغط JPEG بجودة 92%، والضلع الأطول حتى 3508 بكسل (300 نقطة في البوصة على A4).',mail:'ضغط JPEG بجودة 80%، والضلع الأطول حتى 1754 بكسل.'};
+const NOTE={full:'تدخل صور JPEG وPNG إلى الملف كما هي دون إعادة ضغط. الصيغ الأخرى تُحفظ بلا فقدان وقد يكبر حجمها. الصفحات المقصوصة تُحفظ بدقتها الكاملة وجودة 95%.',high:'ضغط JPEG بجودة 92%، والضلع الأطول حتى 3508 بكسل (300 نقطة في البوصة على A4).',mail:'ضغط JPEG بجودة 80%، والضلع الأطول حتى 1754 بكسل.'};
 const Q={high:[.92,3508],mail:[.8,1754]};
 const FIELDS=['quality','size','orient','margin','name'];
 let items=[], hist=[], busy=false, last=null, dragId=null, uid=0;
@@ -164,6 +186,139 @@ function paint(im,w,h){
 }
 const free=c=>{c.width=c.height=0};
 
+/* ---------- document edges ---------- */
+// Finds the four corners of a sheet in an RGBA picture (about 320 px): [TL,TR,BR,BL] as fractions, or null.
+function detect(px,w,h){
+  const N=w*h,mag=new Float32Array(N),dx=new Float32Array(N),dy=new Float32Array(N),lum=new Float32Array(N);
+  for(let c=0;c<3;c++){
+    let a=new Float32Array(N),b=new Float32Array(N);for(let i=0;i<N;i++)a[i]=px[i*4+c];
+    for(const st of[1,w]){ // 1-4-6-4-1 blur, across then down
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=st===1?x:y,m=(st===1?w:h)-1,i=y*w+x,g=k=>a[i+(Math.min(m,Math.max(0,p+k))-p)*st];b[i]=(g(-2)+g(2)+4*(g(-1)+g(1))+6*g(0))/16}
+      [a,b]=[b,a];
+    }
+    for(let i=0;i<N;i++)lum[i]+=a[i]/3;
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+      const i=y*w+x,gx=(a[i-w+1]+2*a[i+1]+a[i+w+1]-a[i-w-1]-2*a[i-1]-a[i+w-1])/8,gy=(a[i+w-1]+2*a[i+w]+a[i+w+1]-a[i-w-1]-2*a[i-w]-a[i-w+1])/8,m=Math.hypot(gx,gy);
+      if(m>mag[i]){mag[i]=m;dx[i]=gx/m;dy[i]=gy/m}
+    }
+  }
+  const T=Math.max(2.5,Float32Array.from(mag).sort()[Math.floor(N*.75)]);
+  // Hough vote: each thin edge pixel votes only for lines that match its own direction
+  const D=Math.ceil(Math.hypot(w,h)),R=D+1,acc=new Float32Array(180*R),cos=[],sin=[];
+  for(let t=0;t<180;t++){cos[t]=Math.cos(t*Math.PI/180);sin[t]=Math.sin(t*Math.PI/180)}
+  for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+    const i=y*w+x,m=mag[i];if(m<T)continue;
+    const o=Math.round(dy[i])*w+Math.round(dx[i]);if(m<mag[i+o]||m<mag[i-o])continue;
+    const a=Math.round(Math.atan2(dy[i],dx[i])*180/Math.PI);
+    for(let k=-3;k<=3;k++){const t=((a+k)%180+180)%180;acc[t*R+Math.round((x*cos[t]+y*sin[t]+D)/2)]++}
+  }
+  const order=[];for(let i=0;i<acc.length;i++)if(acc[i]>Math.min(w,h)*.12)order.push(i);
+  order.sort((a,b)=>acc[b]-acc[a]);
+  const V=[],H=[];
+  for(const i of order){
+    const t=Math.floor(i/R),rho=(i%R)*2-D,set=t>=45&&t<135?H:V;if(set.length>17)continue;
+    if(![...V,...H].some(l=>{let d=Math.abs(l.t-t),q=l.rho;if(d>90){d=180-d;q=-q}return d<=5&&Math.abs(q-rho)<=5}))set.push({t,rho,a:cos[t],b:sin[t]});
+  }
+  // The sheet may run out of the frame, so the frame itself is a weak candidate
+  V.push({a:1,b:0,rho:0,edge:1},{a:1,b:0,rho:w-1,edge:1});H.push({a:0,b:1,rho:0,edge:1},{a:0,b:1,rho:h-1,edge:1});
+  const cross=(l,m)=>{const d=l.a*m.b-m.a*l.b;return Math.abs(d)<.3?null:[(l.rho*m.b-m.rho*l.b)/d,(l.a*m.rho-m.a*l.rho)/d]};
+  const cx=w/2,cy=h/2;
+  V.sort((p,q)=>(p.rho-p.b*cy)/p.a-(q.rho-q.b*cy)/q.a);H.sort((p,q)=>(p.rho-p.a*cx)/p.b-(q.rho-q.a*cx)/q.b);
+  const side=(l,p,q)=>{ // how much of the side lies on an edge, and whether inside is brighter
+    if(l.edge)return[.4,0,0];
+    const n=Math.max(8,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/2)),nx=(p[1]-q[1])/Math.hypot(q[0]-p[0],q[1]-p[1]),ny=(q[0]-p[0])/Math.hypot(q[0]-p[0],q[1]-p[1]);
+    let hit=0,sum=0,step=0;
+    for(let k=0;k<n;k++){
+      const f=(k+.5)/n,x=p[0]+(q[0]-p[0])*f,y=p[1]+(q[1]-p[1])*f;
+      for(let o=0;o<5;o++){const e=o%2?-(o+1)/2:o/2,X=Math.round(x+nx*e),Y=Math.round(y+ny*e);if(X<1||Y<1||X>=w-1||Y>=h-1)continue;const i=Y*w+X,c=dx[i]*nx+dy[i]*ny;if(mag[i]>=T&&Math.abs(c)>.88){hit++;break}}
+      const s=e=>{const X=Math.round(x+nx*e),Y=Math.round(y+ny*e);return X<0||Y<0||X>=w||Y>=h?NaN:lum[Y*w+X]},v=s(5)-s(-5);if(v===v){sum+=Math.sign(v);step+=v}
+    }
+    return[hit/n,sum/n,Math.abs(step/n)<4?1:0]; // the last one: same shade on both sides, so a drawn line
+  };
+  let best=null,top=0;
+  for(let i=0;i<V.length;i++)for(let j=i+1;j<V.length;j++)for(let k=0;k<H.length;k++)for(let m=k+1;m<H.length;m++){
+    const L=V[i],Rr=V[j],U=H[k],B=H[m];if(!!L.edge+!!Rr.edge+!!U.edge+!!B.edge>2)continue;
+    const q=[cross(L,U),cross(Rr,U),cross(Rr,B),cross(L,B)];if(q.includes(null))continue;
+    if(q.some(p=>p[0]<-w*.06||p[1]<-h*.06||p[0]>w*1.06||p[1]>h*1.06))continue;
+    let area=0,bad=false;
+    for(let e=0;e<4;e++){const a=q[e],b=q[(e+1)%4],c=q[(e+2)%4],ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-b[0],vy=c[1]-b[1],z=ux*vy-uy*vx,l=Math.hypot(ux,uy)*Math.hypot(vx,vy);area+=(a[0]*b[1]-b[0]*a[1])/2;if(z<l*.6)bad=true}
+    const frac=area/N;if(bad||frac<.1)continue;
+    const size=.6+.4*Math.min(1,Math.sqrt(frac)*1.15);if(size<=top)continue;
+    const s=[side(U,q[0],q[1]),side(Rr,q[1],q[2]),side(B,q[2],q[3]),side(L,q[3],q[0])],v=s.map(x=>x[0]),mean=(v[0]+v[1]+v[2]+v[3])/4,pol=Math.abs(s.reduce((t,x)=>t+x[1],0))/s.filter(x=>x[1]).length||0;
+    let score=(.55*mean+.45*Math.min(...v))*size*(.9+.1*pol);if(score<=top)continue;
+    score*=1-.1*s.reduce((t,x)=>t+x[2],0);
+    // A real corner ends its sides. Where an edge runs on past it, this is a line inside the sheet.
+    const on=(l,p,q)=>{if(l.edge)return 0;const n=Math.hypot(q[0]-p[0],q[1]-p[1]),z=[q[0]+(q[0]-p[0])/n*16,q[1]+(q[1]-p[1])/n*16],a=[q[0]+(q[0]-p[0])/n*4,q[1]+(q[1]-p[1])/n*4];return side(l,a,z)[0]>.75?1:0};
+    score*=1-.12*(on(U,q[0],q[1])+on(U,q[1],q[0])+on(Rr,q[1],q[2])+on(Rr,q[2],q[1])+on(B,q[2],q[3])+on(B,q[3],q[2])+on(L,q[3],q[0])+on(L,q[0],q[3]));
+    if(score>top){top=score;best={q,l:[U,Rr,B,L],mean}}
+  }
+  if(!best||top<.5)return null;
+  // Refine: fit each side again to the exact edge position
+  const fit=best.l.map((l,e)=>{
+    if(l.edge)return l;
+    const p=best.q[e],q=best.q[(e+1)%4],n=Math.round(Math.hypot(q[0]-p[0],q[1]-p[1]));let pts=[];
+    for(let k=Math.ceil(n*.04);k<n*.96;k++){
+      const x=p[0]+(q[0]-p[0])*k/n,y=p[1]+(q[1]-p[1])*k/n,g=o=>{const X=x+l.a*o,Y=y+l.b*o,x0=Math.floor(X),y0=Math.floor(Y);if(x0<1||y0<1||x0>=w-2||y0>=h-2)return 0;const i=y0*w+x0,u=X-x0,t=Y-y0;return(mag[i]*(1-u)+mag[i+1]*u)*(1-t)+(mag[i+w]*(1-u)+mag[i+w+1]*u)*t};
+      let bo=0,bm=0;for(let o=-4;o<=4;o+=.5){const m=g(o);if(m>bm){bm=m;bo=o}}
+      if(bm<T||Math.abs(bo)===4)continue;
+      const m0=g(bo-.5),m1=g(bo+.5),d=m0-2*bm+m1;if(d<0)bo+=.25*(m0-m1)/d;
+      pts.push([x+l.a*bo,y+l.b*bo]);
+    }
+    let r=l;
+    for(const lim of[3,1.5,.8]){
+      const g=pts.filter(z=>Math.abs(z[0]*r.a+z[1]*r.b-r.rho)<=lim);if(g.length<n*.25)break;
+      const mx=g.reduce((s,z)=>s+z[0],0)/g.length,my=g.reduce((s,z)=>s+z[1],0)/g.length;let xx=0,yy=0,xy=0;
+      for(const z of g){xx+=(z[0]-mx)**2;yy+=(z[1]-my)**2;xy+=(z[0]-mx)*(z[1]-my)}
+      const t=.5*Math.atan2(2*xy,xx-yy)+Math.PI/2;r={a:Math.cos(t),b:Math.sin(t)};if(r.a*l.a+r.b*l.b<0){r.a=-r.a;r.b=-r.b}r.rho=mx*r.a+my*r.b;
+    }
+    return r;
+  });
+  const q=[[3,0],[1,0],[1,2],[3,2]].map(([a,b],i)=>cross(fit[a],fit[b])||best.q[i]);
+  return q.map(([x,y])=>[Math.min(1,Math.max(0,(x+.5)/w)),Math.min(1,Math.max(0,(y+.5)/h))]);
+}
+function findEdges(it){
+  const b=it.base.thumb,k=Math.min(1,320/Math.max(b.width,b.height)),c=paint(b,Math.round(b.width*k),Math.round(b.height*k));
+  const q=detect(c.getContext('2d').getImageData(0,0,c.width,c.height).data,c.width,c.height);free(c);return q;
+}
+// True size of the flat sheet: undoes the perspective from the vanishing points (Zhang and He's method).
+function sheetSize(q,W,H){
+  const p=q.map(([x,y])=>[x*W,y*H]),len=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]);
+  let w=Math.max(len(0,1),len(3,2)),h=Math.max(len(0,3),len(1,2));
+  const m=[0,1,3,2].map(i=>[p[i][0]-W/2,p[i][1]-H/2,1]),X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const a14=X(m[0],m[3]),k2=dot(a14,m[2])/dot(X(m[1],m[3]),m[2]),k3=dot(a14,m[1])/dot(X(m[2],m[3]),m[1]);
+  const n2=m[1].map((v,i)=>k2*v-m[0][i]),n3=m[2].map((v,i)=>k3*v-m[0][i]),long=Math.max(W,H);
+  let f2=-(n2[0]*n3[0]+n2[1]*n3[1])/(n2[2]*n3[2]);
+  if(!(f2>(.55*long)**2&&f2<(2.5*long)**2))f2=(.75*long)**2; // too little perspective to tell: a usual phone lens
+  const s=n=>(n[0]**2+n[1]**2)/f2+n[2]**2,ratio=Math.sqrt(s(n2)/s(n3));
+  if(ratio>.05&&ratio<20){if(w/h<ratio)w=h*ratio;else h=w/ratio}
+  return[Math.max(1,Math.round(w)),Math.max(1,Math.round(h))];
+}
+// Flattens the quad q of a picture into a straight W x H canvas.
+function warp(src,q,W,H){
+  const sw=src.width,sh=src.height,s=src.getContext('2d').getImageData(0,0,sw,sh).data;
+  const[a,b,c,d]=q.map(([x,y])=>[x*sw-.5,y*sh-.5]);
+  const d1=[b[0]-c[0],b[1]-c[1]],d2=[d[0]-c[0],d[1]-c[1]],t=[a[0]-b[0]+c[0]-d[0],a[1]-b[1]+c[1]-d[1]],D=d1[0]*d2[1]-d2[0]*d1[1];
+  const g=(t[0]*d2[1]-d2[0]*t[1])/D,h=(d1[0]*t[1]-t[0]*d1[1])/D,A=b[0]-a[0]+g*b[0],B=d[0]-a[0]+h*d[0],E=b[1]-a[1]+g*b[1],F=d[1]-a[1]+h*d[1];
+  const out=document.createElement('canvas');out.width=W;out.height=H;const x2=out.getContext('2d');
+  for(let y0=0;y0<H;y0+=256){
+    const n=Math.min(256,H-y0),im=x2.createImageData(W,n),o=im.data;let p=0;
+    for(let r=0;r<n;r++){const v=(y0+r+.5)/H;
+      for(let i=0;i<W;i++,p+=4){
+        const u=(i+.5)/W,z=1/(g*u+h*v+1);let x=(A*u+B*v+a[0])*z,y=(E*u+F*v+a[1])*z;
+        x=x<0?0:x>sw-1.001?Math.max(0,sw-1.001):x;y=y<0?0:y>sh-1.001?Math.max(0,sh-1.001):y;
+        const xi=x|0,yi=y|0,fx=x-xi,fy=y-yi,j=(yi*sw+xi)*4,k=j+(xi<sw-1?4:0),l=yi<sh-1?sw*4:0,w0=(1-fx)*(1-fy),w1=fx*(1-fy),w2=(1-fx)*fy,w3=fx*fy;
+        o[p]=s[j]*w0+s[k]*w1+s[j+l]*w2+s[k+l]*w3+.5;o[p+1]=s[j+1]*w0+s[k+1]*w1+s[j+l+1]*w2+s[k+l+1]*w3+.5;o[p+2]=s[j+2]*w0+s[k+2]*w1+s[j+l+2]*w2+s[k+l+2]*w3+.5;o[p+3]=255;
+      }}
+    x2.putImageData(im,0,y0);
+  }
+  return out;
+}
+function crop(it,quad){ // quad null: the whole picture again
+  const b=it.base;if(!quad)return{...it,quad:null,w:b.w,h:b.h,thumb:b.thumb};
+  const[w,h]=sheetSize(quad,b.w,b.h),k=Math.min(1,480/Math.max(w,h));
+  return{...it,quad,w,h,thumb:warp(b.thumb,quad,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)))};
+}
+
 /* ---------- page geometry, shared by the preview and the PDF ---------- */
 function geom(it){
   const s=it.rot%2, iw=s?it.h:it.w, ih=s?it.w:it.h, m=+$('margin').value*MM, z=$('size').value;
@@ -202,7 +357,7 @@ async function makePdf(list,mode,title,tick){
     tick(k);
     const b=new Uint8Array(await it.file.arrayBuffer());
     let dict,data,orient=1,W,H;
-    const jpg=isJpeg(b)?readJpeg(b):null, png=!jpg&&isPng(b)?readPng(b):null;
+    const jpg=it.quad?null:isJpeg(b)?readJpeg(b):null, png=!it.quad&&!jpg&&isPng(b)?readPng(b):null;
     const useJpg=()=>{const cs=jpg.icc?profile(jpg.icc,jpg.n):DEV[jpg.n];
       dict='/ColorSpace'+(cs[0]==='['?cs:' '+cs)+'/BitsPerComponent 8/Filter/DCTDecode'+(jpg.n===4&&jpg.adobe?'/Decode[1 0 1 0 1 0 1 0]':'');
       data=jpg.parts;orient=jpg.orient;W=jpg.w;H=jpg.h};
@@ -214,15 +369,20 @@ async function makePdf(list,mode,title,tick){
       dict='/ColorSpace '+cs+'/BitsPerComponent '+png.bits+'/Filter/FlateDecode/DecodeParms<</Predictor 15/Colors '+c+'/BitsPerComponent '+png.bits+'/Columns '+png.w+'>>';
       data=png.idat;W=png.w;H=png.h;
     }else{
-      const im=await open(it.file), lim=mode==='full'?1:Math.min(1,Q[mode][1]/Math.max(it.w,it.h));
+      let im=await open(it.file);const lim=mode==='full'?1:Math.min(1,Q[mode][1]/Math.max(it.w,it.h));
       W=Math.max(1,Math.round(it.w*lim));H=Math.max(1,Math.round(it.h*lim));
-      const c=paint(im,W,H);
+      if(it.quad){ // flatten the sheet at full size first (up to 32 megapixels of source)
+        const k=Math.min(1,Math.sqrt(32e6/(it.base.w*it.base.h))),full=paint(im,Math.round(it.base.w*k),Math.round(it.base.h*k));
+        im=warp(full,it.quad,Math.max(1,Math.round(it.w*k)),Math.max(1,Math.round(it.h*k)));free(full);
+        if(mode==='full'){W=im.width;H=im.height}
+      }
+      const c=paint(im,W,H);if(it.quad)free(im);
       if(!c.getContext('2d').getImageData(0,0,1,1).data[3])throw Error('الصورة أكبر من ذاكرة هذا المتصفح');
-      if(mode==='full'){
+      if(mode==='full'&&!it.quad){
         data=[await deflate(rows(c))];
         dict='/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/FlateDecode/DecodeParms<</Predictor 15/Colors 3/BitsPerComponent 8/Columns '+W+'>>';
       }else{
-        const j=await new Promise(r=>c.toBlob(r,'image/jpeg',Q[mode][0]));
+        const j=await new Promise(r=>c.toBlob(r,'image/jpeg',mode==='full'?.95:Q[mode][0]));
         if(!j)throw Error('تعذر ضغط الصورة');
         if(jpg&&jpg.parts.reduce((s,p)=>s+p.length,0)<=j.size)useJpg(); // recompressing would gain nothing
         else{data=[j];dict='/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode'}
@@ -248,14 +408,29 @@ async function makePdf(list,mode,title,tick){
   return new Blob(parts,{type:'application/pdf'});
 }
 
+/* ---------- Android app (android/): NATIVE is its bridge ---------- */
+const native=window.NATIVE;
+async function send(blob){ // the bridge only takes strings, so the bytes go over in base64 pieces
+  native.begin();
+  for(let o=0;o<blob.size;o+=786432){
+    const part=blob.slice(o,o+786432);
+    const url=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(f.error);f.readAsDataURL(part)});
+    if(!native.chunk(url.slice(url.indexOf(',')+1)))throw Error('المساحة الفارغة في الجهاز لا تكفي');
+  }
+}
+async function decodeInApp(file){ // HEIC and others that the browser cannot read but Android can
+  await send(file);if(!native.decode())throw Error('decode');
+  return new File([await(await fetch('/decoded?'+Date.now())).blob()],file.name,{type:'image/png'});
+}
+
 /* ---------- interface ---------- */
 const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
 const size=n=>n<1e6?Math.max(1,Math.round(n/1e3))+' كيلوبايت':(n/1e6).toFixed(1)+' ميغابايت';
 const save=()=>{try{localStorage.setItem('img2pdf',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch{}};
-const stale=()=>{last=null;$('again').hidden=true};
+const stale=()=>{last=null;$('again').hidden=$('after').hidden=true};
 function change(next){hist.push(items);if(hist.length>50)hist.shift();items=next;stale();say('');draw()}
 const icon=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
-const OPS=[['prev','قدّم الصفحة','M9 5l7 7-7 7'],['rot','أدر الصفحة','M20 11a8 8 0 1 0-2.3 6.6M20 4v7h-7'],['del','احذف الصفحة','M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],['next','أخّر الصفحة','M15 5l-7 7 7 7']];
+const OPS=[['prev','قدّم الصفحة','M9 5l7 7-7 7'],['rot','أدر الصفحة','M20 11a8 8 0 1 0-2.3 6.6M20 4v7h-7'],['crop','حدّد حواف المستند','M7 3v14h14M3 7h14v14'],['del','احذف الصفحة','M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'],['next','أخّر الصفحة','M15 5l-7 7 7 7']];
 function draw(){
   $('empty').hidden=items.length>0;$('work').hidden=!items.length&&!hist.length;
   $('list').replaceChildren(...items.map((it,i)=>{
@@ -268,21 +443,22 @@ function draw(){
     const x=c.getContext('2d'),s=it.rot%2,w=(s?g.h:g.w)*k,h=(s?g.w:g.h)*k;
     x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.translate((g.x+g.w/2)*k,(g.y+g.h/2)*k);x.rotate(it.rot*Math.PI/2);x.drawImage(it.thumb,-w/2,-h/2,w,h);
     return li}));
-  $('undo').disabled=busy||!hist.length;$('sort').disabled=busy||items.length<2;$('clear').disabled=busy||!items.length;$('go').disabled=busy||!items.length;
+  $('undo').disabled=busy||!hist.length;$('sort').disabled=busy||items.length<2;$('auto').disabled=busy||!items.length;$('clear').disabled=busy||!items.length;$('go').disabled=busy||!items.length;
   $('orientL').hidden=$('size').value==='fit';$('qnote').textContent=NOTE[$('quality').value];
 }
 function lock(on,max){busy=on;$('prog').hidden=!on;if(on){$('prog').max=max;$('prog').value=0}for(const e of document.querySelectorAll('button,select,input'))e.disabled=on;if(!on)draw()}
 async function add(files){
   files=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif|hei[cf]|tiff?|svg)$/i.test(f.name));
-  if(busy||!files.length)return;
+  if(busy||ed||!files.length)return;
   lock(true,files.length);const ok=[],bad=[];
-  for(const[i,file]of files.entries()){
+  for(let[i,file]of files.entries()){
     say('قراءة الصورة '+(i+1)+' من '+files.length);$('prog').value=i;
     try{
-      const im=await open(file);let w=im.naturalWidth,h=im.naturalHeight;
+      let im;try{im=await open(file)}catch(e){if(!native)throw e;file=await decodeInApp(file);im=await open(file)}
+      let w=im.naturalWidth,h=im.naturalHeight;
       if(file.type==='image/svg+xml'){const k=Math.max(1,3508/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k)}
-      const k=Math.min(1,480/Math.max(w,h));
-      ok.push({id:++uid,file,name:file.name||'صورة ملصقة',w,h,rot:0,thumb:paint(im,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)))});
+      const k=Math.min(1,800/Math.max(w,h)),thumb=paint(im,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)));
+      ok.push({id:++uid,file,name:file.name||'صورة ملصقة',w,h,rot:0,thumb,base:{w,h,thumb},quad:null});
     }catch{bad.push(file.name)}
   }
   lock(false);if(ok.length)change([...items,...ok]);
@@ -291,12 +467,21 @@ async function add(files){
 const inside=!!window.claude?.use, dl=inside?window.claude.use('downloads'):null;
 async function deliver(){
   const{blob,name}=last;
+  if(native){
+    say('حفظ الملف');
+    try{
+      await send(blob);
+      const saved=new Promise(r=>window.__saved=r);native.save(name);const err=await saved;
+      if(err){say(err,true);$('again').hidden=false;return false}
+      $('again').hidden=true;$('after').hidden=false;return true;
+    }catch(e){say('تعذر الحفظ: '+e.message+'.',true);$('again').hidden=false;return false}
+  }
   if(!inside){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);return true}
   const d=await dl;if(!d){say('الحفظ غير متاح في هذا العرض. افتح الصفحة من حسابك في متصفح.',true);return false}
   try{await d.save({filename:name,data:blob});return true}
   catch(e){say(e.code==='declined'?'لم يُحفظ الملف. اضغط «احفظ الملف مرة أخرى» متى أردت.':e.code==='too_large'?'الملف كبير على هذا التطبيق. اختر جودة أقل أو صورًا أقل.':e.code==='rate_limited'?'انتظر قليلًا ثم أعد الحفظ.':'هذا التطبيق لا يستطيع حفظ الملف. افتح الصفحة في متصفح.',true);return false}
 }
-const done=()=>say('الملف جاهز: '+last.pages+' صفحة، '+size(last.blob.size)+'.');
+const done=()=>say('الملف جاهز: '+last.pages+' صفحة، '+size(last.blob.size)+'.'+(native?' حُفظ باسم «'+last.name+'»'+(native.toDownloads()?' في مجلد التنزيلات':'')+'.':''));
 $('opts').onsubmit=async e=>{
   e.preventDefault();if(busy||!items.length)return;
   const list=items,mode=$('quality').value,title=$('name').value.replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').trim().replace(/\.pdf$/i,'')||'صوري';
@@ -306,8 +491,10 @@ $('opts').onsubmit=async e=>{
     const blob=await makePdf(list,mode,title,k=>{at=k;$('prog').value=k;say('تجهيز الصفحة '+(k+1)+' من '+list.length)});
     last={blob,name:title+'.pdf',pages:list.length};
   }catch(err){lock(false);say('تعذر تجهيز الصفحة '+(at+1)+' ('+list[at].name+'): '+(/[\u0600-\u06ff]/.test(err.message)?err.message:'الملف غير مقروء أو الذاكرة لا تكفي')+'.',true);return}
+  if(native){const ok=await deliver();lock(false);if(ok)done();return}
   lock(false);$('again').hidden=false;done();if(await deliver())done();
 };
+$('view').onclick=()=>native.view();$('share').onclick=()=>native.share();
 $('again').onclick=async()=>{if(last&&await deliver())done()};
 $('pick').onclick=$('more').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';add(f)};
@@ -317,11 +504,69 @@ $('undo').onclick=()=>{items=hist.pop();stale();say('');draw()};
 $('list').onclick=e=>{
   const b=e.target.closest('[data-op]');if(!b||busy)return;
   const id=+b.closest('li').dataset.id,i=items.findIndex(x=>x.id===id),op=b.dataset.op,a=[...items];
+  if(op==='crop')return edit(items[i],b);
   if(op==='del')a.splice(i,1);
   else if(op==='rot')a[i]={...a[i],rot:(a[i].rot+1)%4};
   else{const j=op==='prev'?i-1:i+1;[a[i],a[j]]=[a[j],a[i]]}
   change(a);$('list').querySelector('[data-id="'+id+'"] [data-op='+op+']')?.focus();
 };
+$('auto').onclick=async()=>{
+  const list=items,out=[];let n=0;lock(true,list.length);
+  for(const[i,it]of list.entries()){
+    say('قراءة الصفحة '+(i+1)+' من '+list.length);$('prog').value=i;await new Promise(r=>setTimeout(r));
+    const q=it.quad?null:findEdges(it);if(q)n++;out.push(q?crop(it,q):it);
+  }
+  lock(false);if(n)change(out);const rest=out.filter(x=>!x.quad).length;
+  say((n?'قُصّت حواف '+n+' صفحة. ':'')+(rest?'لم تظهر حواف واضحة في '+rest+' صفحة، فبقيت كاملة. حدّدها بزر القص تحت الصفحة إن أردت.':n?'':'كل الصفحات مقصوصة.'),false);
+};
+
+/* ---------- corner editor ---------- */
+const FULL=[[0,0],[1,0],[1,1],[0,1]],dots=[...document.querySelectorAll('.dot')];
+let ed=null;
+function layout(){
+  if(!ed)return;const s=$('stage'),b=ed.it.base.thumb,k=Math.min(s.clientWidth/b.width,s.clientHeight/b.height);
+  $('fit').style.width=b.width*k+'px';$('fit').style.height=b.height*k+'px';
+}
+function convex(q){return q.every((a,i)=>{const b=q[(i+1)%4],c=q[(i+2)%4];return(b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])>.0015})}
+function show(){
+  const p='M'+ed.q.map(([x,y])=>(x*100).toFixed(3)+' '+(y*100).toFixed(3)).join('L')+'Z';
+  $('rim').setAttribute('d',p);$('shade').setAttribute('d','M0 0H100V100H0Z'+p);
+  dots.forEach((d,i)=>{d.style.left=ed.q[i][0]*100+'%';d.style.top=ed.q[i][1]*100+'%'});
+}
+function auto(){const q=findEdges(ed.it);ed.q=(q||FULL).map(p=>[...p]);$('edmsg').textContent=q?'هذه حواف المستند. اسحب أي زاوية لتصحيحها.':'لم تظهر حواف واضحة. اسحب الزوايا الأربع إلى أطراف المستند.';show()}
+function edit(it,from){
+  ed={it,from};const b=it.base.thumb,c=$('pic');c.width=b.width;c.height=b.height;c.getContext('2d').drawImage(b,0,0);
+  $('ed').hidden=false;document.body.style.overflow='hidden';layout();
+  if(it.quad){ed.q=it.quad.map(p=>[...p]);$('edmsg').textContent='اسحب الزوايا إلى أطراف المستند.';show()}else auto();
+  $('edok').focus();
+}
+function close(){const f=ed.from;ed=null;$('ed').hidden=true;document.body.style.overflow='';if(f.isConnected)f.focus()}
+function move(i,x,y){const q=ed.q.map(p=>[...p]);q[i]=[Math.min(1,Math.max(0,x)),Math.min(1,Math.max(0,y))];if(convex(q)){ed.q=q;show()}}
+function zoom(i){ // magnifier, on the side away from the finger
+  const l=$('loupe'),x=l.getContext('2d'),b=ed.it.base.thumb,[u,v]=ed.q[i],k=6;l.hidden=false;l.style.left=u<.5?'auto':0;l.style.right=u<.5?0:'auto';
+  x.setTransform(1,0,0,1,0,0);x.fillStyle='#000';x.fillRect(0,0,260,260);x.setTransform(k,0,0,k,130-u*b.width*k,130-v*b.height*k);x.drawImage(b,0,0);
+  x.beginPath();ed.q.forEach(([a,c],j)=>x[j?'lineTo':'moveTo'](a*b.width,c*b.height));x.closePath();x.lineWidth=.5;x.strokeStyle='#ffc91f';x.stroke();
+}
+dots.forEach((d,i)=>{
+  let off=null;
+  d.onpointerdown=e=>{const r=$('fit').getBoundingClientRect();off=[ed.q[i][0]*r.width+r.left-e.clientX,ed.q[i][1]*r.height+r.top-e.clientY];d.setPointerCapture(e.pointerId);zoom(i)};
+  d.onpointermove=e=>{if(!off)return;const r=$('fit').getBoundingClientRect();move(i,(e.clientX+off[0]-r.left)/r.width,(e.clientY+off[1]-r.top)/r.height);zoom(i)};
+  d.onpointerup=d.onpointercancel=()=>{off=null;$('loupe').hidden=true};
+  d.onkeydown=e=>{const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(v){e.preventDefault();const s=e.shiftKey?.02:.002;move(i,ed.q[i][0]+v[0]*s,ed.q[i][1]+v[1]*s)}};
+});
+$('edauto').onclick=auto;
+$('edall').onclick=()=>{ed.q=FULL.map(p=>[...p]);show()};
+$('edno').onclick=close;
+$('edok').onclick=()=>{
+  const{it,q}=ed,whole=q.every((p,i)=>Math.hypot(p[0]-FULL[i][0],p[1]-FULL[i][1])<.002);
+  close();if(whole&&!it.quad)return;change(items.map(x=>x.id===it.id?crop(x,whole?null:q):x));
+};
+$('ed').addEventListener('keydown',e=>{
+  if(e.key==='Escape')close();
+  if(e.key==='Tab'){const f=[...$('ed').querySelectorAll('button')],i=f.indexOf(document.activeElement)+(e.shiftKey?-1:1);e.preventDefault();f[(i+f.length)%f.length].focus()}
+});
+addEventListener('resize',layout);
+window.__back=()=>{if(!ed)return false;close();return true}; // the app's Back key
 const mark=t=>{for(const l of $('list').children)l.classList.toggle('to',l===t)};
 $('list').ondragstart=e=>{dragId=busy?null:+e.target.closest('li').dataset.id;e.dataTransfer.setData('text/plain','page')};
 $('list').ondragend=()=>{dragId=null;mark()};
@@ -337,6 +582,16 @@ addEventListener('paste',e=>{if(e.clipboardData.files.length){e.preventDefault()
 for(const f of FIELDS)$(f).addEventListener('input',()=>{save();stale();say('');draw()});
 try{const s=JSON.parse(localStorage.getItem('img2pdf'))||{};for(const f of FIELDS)if(typeof s[f]==='string'){const o=$(f).value;$(f).value=s[f];if(!$(f).value)$(f).value=o}}catch{}
 draw();
+if(native){
+  document.querySelector('#empty p').textContent='أو شاركها من معرض الصور إلى هذا التطبيق';
+  window.__shared=async()=>{ // pictures sent from the gallery's Share menu
+    const got=[];
+    for(const f of JSON.parse(native.shared()))try{const r=await fetch(f.url);if(!r.ok)throw 0;got.push(new File([await r.blob()],f.name,{type:f.type}))}catch{say('تعذر استلام '+f.name,true)}
+    while(busy||ed)await new Promise(r=>setTimeout(r,300));
+    add(got);
+  };
+  window.__shared();
+}
 }
 </script>
 </body>

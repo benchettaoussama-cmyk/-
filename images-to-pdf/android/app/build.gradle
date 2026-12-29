@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dz.benchetta.img2pdf'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dz.benchetta.img2pdf'
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
+        versionName '1.0.0'
+    }
+    // مفتاح النشر يُمرَّر من البيئة ولا يُحفظ في المستودع؛ بدونه يُستعمل مفتاح التجربة
+    signingConfigs {
+        release {
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// الصفحة نفسها داخل التطبيق، بخط مرفق بدل خط الإنترنت
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from('../../index.html') { filter { it.contains('fonts.googleapis.com') ? '<link rel="stylesheet" href="font.css">' : it }; filteringCharset = 'UTF-8' }
+    into layout.buildDirectory.dir('web/www')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('web'))
+tasks.named('preBuild') { dependsOn copyWeb }

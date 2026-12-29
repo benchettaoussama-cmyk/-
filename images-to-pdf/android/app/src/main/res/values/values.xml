@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">صور إلى PDF</string>
+    <color name="yellow">#FFC91F</color>
+    <color name="ground">#FFFFFF</color>
+    <bool name="light">true</bool>
+    <style name="Base" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="App" parent="Base">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:colorAccent">#C8201A</item>
+        <item name="android:statusBarColor">@color/yellow</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+</resources>
