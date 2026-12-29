@@ -24,6 +24,7 @@ button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 select,input[type=text]{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px}
 .main{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+footer{background:var(--yel);color:#1d1712;border-top:6px solid var(--red);text-align:center;font-weight:600;padding:16px}
 #desk{background:var(--desk);border-radius:10px;padding:16px;min-height:420px}
 #desk.over{outline:4px dashed var(--red);outline-offset:-8px}
 #empty{min-height:388px;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px}
@@ -67,7 +68,7 @@ progress{width:100%;accent-color:var(--red)}
 #loupe{position:absolute;top:0;width:130px;height:130px;border-radius:50%;border:3px solid #fff;pointer-events:none}
 #edbar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 16px 16px}
 #edbar button:not(.main){background:#2f2722;color:#fff}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{position:static}main{padding-bottom:110px}#go:not(:disabled){position:fixed;inset:auto 16px 16px;z-index:2;box-shadow:0 3px 14px #0008}#list{grid-template-columns:repeat(auto-fill,minmax(min(100%,274px),1fr))}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}form{position:static}main{padding-bottom:24px}footer{padding-bottom:102px}#go:not(:disabled){position:fixed;inset:auto 16px 16px;z-index:2;box-shadow:0 3px 14px #0008}#list{grid-template-columns:repeat(auto-fill,minmax(min(100%,274px),1fr))}}
 </style>
 </head>
 <body>
@@ -117,6 +118,7 @@ progress{width:100%;accent-color:var(--red)}
 <div id="after" hidden><button type="button" id="view">افتح الملف</button><button type="button" id="share">شارك الملف</button></div>
 </form>
 </main>
+<footer><bdi>Benchetta Oussama Mahdi</bdi></footer>
 <div id="tx" role="dialog" aria-modal="true" aria-label="النص المستخرج" hidden>
 <div id="txtop"><label for="lang">لغة النص</label><select id="lang"><option value="ara+eng+fra">العربية والفرنسية والإنجليزية</option><option value="ara+eng">العربية والإنجليزية</option><option value="eng+fra">الفرنسية والإنجليزية</option></select></div>
 <p id="txmsg" role="status"></p><progress id="txprog" max="1" value="0"></progress>

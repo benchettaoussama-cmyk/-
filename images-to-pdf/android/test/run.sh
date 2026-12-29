@@ -26,7 +26,7 @@ adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK"; adb logcat -c
 share one.jpg image/jpeg; wait_for one.jpg
 share two.heic image/heic; wait_for two.heic
-adb exec-out screencap -p > "$D/added.png"
+ui | grep -q 'Benchetta Oussama Mahdi' || fail 'التوقيع غير ظاهر'; adb exec-out screencap -p > "$D/added.png"
 # لا يختفي العنوان خلف شريط الحالة ولا زر التحويل خلف شريط التنقل
 bounds() { grep -oE "(text|content-desc)=\"$1\"[^>]*bounds=\"[^\"]*\"" <<<"$2" | tail -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '; }
 X=$(ui); read -r _ TOP _ _ <<<"$(bounds 'صور إلى PDF' "$X")"; read -r _ _ _ BOTTOM <<<"$(bounds 'حوّل إلى PDF' "$X")"
