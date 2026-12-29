@@ -27,6 +27,10 @@ adb install -r "$APK"; adb logcat -c
 share one.jpg image/jpeg; wait_for one.jpg
 share two.heic image/heic; wait_for two.heic
 adb exec-out screencap -p > "$D/added.png"
+# لا يختفي العنوان خلف شريط الحالة ولا زر التحويل خلف شريط التنقل
+bounds() { grep -oE "(text|content-desc)=\"$1\"[^>]*bounds=\"[^\"]*\"" <<<"$2" | tail -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '; }
+X=$(ui); read -r _ TOP _ _ <<<"$(bounds 'صور إلى PDF' "$X")"; read -r _ _ _ BOTTOM <<<"$(bounds 'حوّل إلى PDF' "$X")"
+echo "أعلى العنوان $TOP، أسفل الزر $BOTTOM"; [ "$TOP" -gt 110 ] && [ "$BOTTOM" -lt 2335 ] || fail 'المحتوى خلف أشرطة النظام'
 tap 'اكتشف حواف المستندات'; wait_for 'قُصّت حواف 2'; adb exec-out screencap -p > "$D/cropped.png"
 tap 'حدّد حواف المستند 1'; wait_for 'الصورة كاملة'; sleep 1; adb exec-out screencap -p > "$D/editor.png"
 adb shell input keyevent KEYCODE_BACK; sleep 1; wait_for 'one.jpg' # زر الرجوع يغلق المحرر ولا يغادر التطبيق
