@@ -26,10 +26,11 @@ public final class Identity {
     private static final char[] PASS = "remote".toCharArray(); // الحماية من عزل ملفات التطبيق لا من هذه الكلمة
     public final KeyManager[] keys;
     public final X509Certificate cert;
+    final java.security.PrivateKey key;
 
     private Identity(KeyStore ks) throws GeneralSecurityException {
         KeyManagerFactory f = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        f.init(ks, PASS); keys = f.getKeyManagers(); cert = (X509Certificate) ks.getCertificate("me");
+        f.init(ks, PASS); keys = f.getKeyManagers(); cert = (X509Certificate) ks.getCertificate("me"); key = (java.security.PrivateKey) ks.getKey("me", PASS);
     }
     public static synchronized Identity load(File dir, String name) throws IOException {
         File f = new File(dir, name + ".p12");

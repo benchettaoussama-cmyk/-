@@ -122,6 +122,56 @@ public class NetTest {
         assertEquals("BRAVIA 4K", d.cfg.getString("model")); d.close();
         Driver again = Driver.of(cfg("androidtv"), dir); again.connect(); expect("pong77"); again.key("home"); expect("key3/3"); again.close(); // الاقتران محفوظ
     }
+    @Test public void androidTvReportsWhyKeysFail() throws Exception {
+        int[] sup = { 1 };
+        serve(tls(6466, Identity.load(dir, "tv"), true), s -> {
+            InputStream in = new BufferedInputStream(s.getInputStream()); OutputStream o = s.getOutputStream();
+            o.write(new Proto().msg(1, new Proto().num(1, sup[0])).framed()); o.flush(); Proto.read(in); o.write(new Proto().msg(2, new Proto()).framed()); o.flush(); Proto.read(in); o.write(new Proto().msg(40, new Proto().num(1, 1)).framed()); o.flush();
+            Proto.read(in); o.write(new Proto().msg(3, new Proto().num(1, 1)).framed()); o.flush(); got.add("error sent"); Proto.read(in);
+        });
+        Driver d = Driver.of(cfg("androidtv"), dir); d.connect();
+        try { d.key("ok"); fail("الجهاز لا يقبل الأزرار"); } catch (Driver.Final e) { assertTrue(e.getMessage().contains("لا تقبل الأزرار")); }
+        sup[0] = 623; d.connect(); d.key("ok"); expect("error sent"); Thread.sleep(200);
+        try { d.key("ok"); fail("تجاهل الرفض"); } catch (Driver.Final e) { } assertTrue(d.status().contains("رُفض 1")); d.close();
+    }
+    private static void adb(OutputStream o, String cmd, int a, int b, byte[] d) throws IOException {
+        int c = java.nio.ByteBuffer.wrap(cmd.getBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(), sum = 0; for (byte x : d) sum += x & 255;
+        o.write(java.nio.ByteBuffer.allocate(24 + d.length).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(c).putInt(a).putInt(b).putInt(d.length).putInt(sum).putInt(~c).put(d).array()); o.flush();
+    }
+    @Test public void adbAsksPermissionThenSendsKeys() throws Exception {
+        X509Certificate me = Identity.load(dir, "remote").cert; boolean[] known = { false }; byte[] token = new byte[20]; new java.util.Random(1).nextBytes(token);
+        plain(5555, s -> {
+            java.io.DataInputStream in = new java.io.DataInputStream(s.getInputStream()); OutputStream o = s.getOutputStream();
+            while (true) {
+                byte[] h = in.readNBytes(24); if (h.length < 24) return; java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN); String c = new String(h, 0, 4); b.getInt(); int a = b.getInt(); b.getInt(); byte[] d = in.readNBytes(b.getInt());
+                if (c.equals("CNXN")) adb(o, "AUTH", 1, 0, token);
+                else if (c.equals("AUTH") && a == 2) {
+                    javax.crypto.Cipher x = javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding"); x.init(2, me.getPublicKey()); byte[] p = x.doFinal(d);
+                    assertEquals(35, p.length); assertArrayEquals(token, java.util.Arrays.copyOfRange(p, 15, 35));
+                    if (known[0]) adb(o, "CNXN", 0x01000000, 4096, "device::ro.product.model=BOX;".getBytes()); else adb(o, "AUTH", 1, 0, token);
+                } else if (c.equals("AUTH")) { got.add("ask"); known[0] = true; adb(o, "CNXN", 0x01000000, 4096, "device::ro.product.model=BOX;".getBytes()); }
+                else if (c.equals("OPEN")) { String q = new String(d).trim(); got.add(q); adb(o, "OKAY", 9, a, new byte[0]); if (q.endsWith(" 164")) adb(o, "WRTE", 9, a, "Error: no".getBytes()); adb(o, "CLSE", 9, a, new byte[0]); }
+            }
+        });
+        assertTrue(Adb.speaks("127.0.0.1"));
+        Driver d = Driver.of(cfg("adb"), dir); d.connect(); expect("ask"); assertEquals("BOX", d.cfg.getString("model"));
+        d.key("ok"); expect("shell:input keyevent 23"); d.key("vol+"); expect("shell:input keyevent 24");
+        try { d.key("mute"); fail("أخفى الخطأ"); } catch (Driver.Final e) { } d.close();
+        d.connect(); got.poll(); d.key("home"); expect("shell:input keyevent 3"); d.close(); // لا يسأل ثانية
+    }
+    /** يقارن ترميز المفتاح بملف ولّدته أداة adb الرسمية. */
+    @Test public void adbKeyMatchesOfficialTool() throws Exception {
+        String f = System.getenv("ADB_KEY"); org.junit.Assume.assumeTrue(f != null);
+        byte[] pem = java.util.Base64.getMimeDecoder().decode(new String(Files.readAllBytes(new File(f).toPath())).replaceAll("-----[^-]+-----", ""));
+        java.security.KeyFactory k = java.security.KeyFactory.getInstance("RSA"); java.security.interfaces.RSAPrivateCrtKey p = (java.security.interfaces.RSAPrivateCrtKey) k.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(pem));
+        RSAPublicKey u = (RSAPublicKey) k.generatePublic(new java.security.spec.RSAPublicKeySpec(p.getModulus(), p.getPublicExponent()));
+        assertEquals(new String(Files.readAllBytes(new File(f + ".pub").toPath())).split(" ")[0].trim(), java.util.Base64.getEncoder().encodeToString(Adb.publicKey(u)));
+    }
+    /** جهاز أندرويد حقيقي أو محاكٍ على 127.0.0.1:5555. */
+    @Test public void adbDrivesRealAndroid() throws Exception {
+        org.junit.Assume.assumeTrue(System.getenv("ADB_REAL") != null);
+        Driver d = Driver.of(cfg("adb"), dir); d.connect(); d.key("home"); d.key("vol+"); System.out.println("ADB_REAL " + d.cfg + " " + d.status()); d.close();
+    }
     private static byte[] hash(X509Certificate a, X509Certificate b, byte[] secret) throws Exception {
         MessageDigest h = MessageDigest.getInstance("SHA-256");
         for (X509Certificate c : new X509Certificate[] { a, b }) { RSAPublicKey k = (RSAPublicKey) c.getPublicKey(); for (BigInteger v : new BigInteger[] { k.getModulus(), k.getPublicExponent() }) { String x = v.toString(16); if (x.length() % 2 == 1) x = "0" + x; h.update(java.util.HexFormat.of().parseHex(x)); } }

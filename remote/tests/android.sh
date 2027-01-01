@@ -29,4 +29,15 @@ wait_for 'هاتفك الآن'; shot home
 go 'ابحث عن جهاز' 'ما الجهاز'; wait_for 'لم يُعثر على جهاز\|انتهى البحث\|غير متصل'; shot search
 adb shell input keyevent KEYCODE_BACK; wait_for 'هاتفك الآن'
 if adb logcat -d | grep -E -A15 "AndroidRuntime: Process: dz\.benchetta|ANR in dz\.benchetta"; then exit 1; fi
+# طريق ADB على أندرويد حقيقي: يطلب الإذن على الشاشة ثم يرسل الأزرار
+if [ -n "${ADB_TEST:-}" ]; then
+  (cd android && gradle -q compileDebugUnitTestJavaWithJavac) 
+  (cd android && ADB_REAL=1 gradle testDebugUnitTest --tests '*adbDrivesRealAndroid' -i) > "$OUT/adb.log" 2>&1 & job=$!
+  while kill -0 $job 2>/dev/null; do
+    x=$(ui); read -r a b c d <<<"$(grep -oE 'text="(Allow|ALLOW)"[^>]*bounds="[^"]*"' <<<"$x" | head -1 | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')" || true
+    if [ -n "${d:-}" ]; then echo "ظهر طلب الإذن"; adb shell input tap $(((a + c) / 2)) $(((b + d) / 2)); fi; sleep 2
+  done
+  wait $job || { grep -vE "^(Picked|$)" "$OUT/adb.log" | grep -A12 -iE "FAILED|error" | head -40; exit 1; }
+  grep -E "^ *ADB_REAL" "$OUT/adb.log"
+fi
 echo "✓ التطبيق يعمل على المحاكي"

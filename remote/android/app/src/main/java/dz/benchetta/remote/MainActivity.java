@@ -145,9 +145,12 @@ public class MainActivity extends Activity {
             Link l = links.get(id); if (l == null || l.drv == null) { js("__done", call, false, "غير متصل"); return; }
             answer(l.q, call, () -> {
                 // التلفاز يقطع الاتصال حين ينام: نعيد الاتصال مرة ثم نرسل
-                try { l.drv.key(key); } catch (IOException e) { if ("هذا الزر غير متاح عبر الواي فاي لهذا الجهاز".equals(e.getMessage())) throw e; l.drv.connect(); l.drv.key(key); }
+                try { l.drv.key(key); } catch (IOException e) { if (e instanceof Driver.Final) throw e; l.drv.connect(); l.drv.key(key); }
                 return null;
             });
+        }
+        @JavascriptInterface public void status(String call, String id) {
+            Link l = links.get(id); js("__done", call, true, l == null || l.drv == null ? "غير متصل" : l.drv.status());
         }
         @JavascriptInterface public void drop(String id) { Link l = links.remove(id); if (l != null) { l.q.execute(() -> { if (l.drv != null) l.drv.close(); }); l.q.shutdown(); } }
 

@@ -31,6 +31,7 @@ async function phone({ ir = true, on = () => {}, found = [], voice, connect, sto
     window.NATIVE = {
       info: () => JSON.stringify({ ir, model: 'Test' }), tick() {}, volumeKeys(v) { window.__vk = v; }, drop() {}, timer(id, d, at, f, p) { window.__timer = { at, p }; done(id, null); },
       ir(id, f, csv) { const ms = csv.split(',').reduce((a, b) => a + +b, 0) / 1000; setTimeout(async () => { const r = await window.__ir(csv); if (r === 'beep' && gain) { const t = actx.currentTime + 0.12; gain.gain.setValueAtTime(0.2, t); gain.gain.setValueAtTime(0, t + 0.13); } if (r === 'mute' && amb) amb.gain.value = amb.gain.value ? 0 : sound; done(id, null); }, ms); },
+      status(id) { done(id, 'حالة'); },
       discover(id) { found.forEach((f, i) => setTimeout(() => window.__found?.(f), 30 * i)); setTimeout(() => done(id, true), 200); },
       async connect(id, d, c) { const r = await window.__net('connect', JSON.parse(c)); r?.error ? done(id, r.error, false) : done(id, r || JSON.parse(c)); }, async pair(id, d, c) { const r = await window.__net('pair', c); r?.error ? done(id, r.error, false) : done(id, r); }, async key(id, d, k) { await window.__net('key', k); done(id, null); },
       voice(id) { done(id, [voice]); },
@@ -84,6 +85,13 @@ const tests = {
     const p = await phone({ ir: false, found: [{ driver: 'androidtv', ip: '192.168.1.7', name: 'Android TV', type: 'tv' }], connect: (c, pair) => pair ? (c === 'A1B2C3' ? { driver: 'androidtv', ip: '192.168.1.7', model: 'BRAVIA 4K' } : { error: 'الرمز غير صحيح، تأكد منه' }) : { error: 'needcode' } });
     await p.tap('ابحث عن جهاز'); await p.pg.getByText('192.168.1.7').click(); await p.pg.getByLabel('الرمز الظاهر').fill('000000'); await p.tap('اقتران'); await p.pg.getByText('الرمز غير صحيح').waitFor(); await p.shot('12-pair');
     await p.pg.getByLabel('الرمز الظاهر').fill('A1B2C3'); await p.tap('اقتران'); await p.pg.getByRole('heading', { name: 'BRAVIA 4K' }).waitFor(); await p.tap('YouTube'); await p.pg.waitForTimeout(100); assert.deepEqual(p.log.at(-1), ['key', 'youtube']); await p.end();
+  },
+  async 'جهاز أندرويد لا تعمل أزراره: الطريق البديل'() {
+    const store = [{ id: 'n1', via: 'net', type: 'tv', name: 'GN-OTT450PRO-MAX', cfg: { driver: 'androidtv', ip: '192.168.1.9' } }];
+    const p = await phone({ store, connect: c => c }); await p.pg.locator('.open').click(); await p.shot('16-box'); await p.tap('خيارات'); await p.pg.getByText('192.168.1.9 · حالة').waitFor(); await p.shot('17-box-options');
+    await p.tap('الأزرار لا تعمل؟'); await p.shot('18-repair'); await p.tap('جرّب الطريق البديل'); await p.pg.waitForTimeout(300);
+    assert.deepEqual(p.log.filter(x => x[0] === 'connect').map(x => x[1].driver), ['androidtv', 'adb']); await p.tap('الرئيسية'); await p.pg.waitForTimeout(100); assert.deepEqual(p.log.at(-1), ['key', 'home']);
+    const saved = JSON.parse(await p.pg.evaluate(() => localStorage.getItem('remote.v1'))); assert.match(JSON.stringify(saved), /"driver":"adb"/); assert.equal(JSON.stringify(saved).match(/"via":"net"/g).length, 1); await p.end();
   },
   async 'الأمر الصوتي وإطفاء الكل'() {
     const st = { power: false, mode: 1, temp: 24, fan: 0, swingv: -1, swingh: -1, turbo: 0, econo: 0, light: 1, quiet: 0 };

@@ -40,7 +40,7 @@
   const closeSheet = () => { $('sheet').hidden = true; const f = sheetClosed; sheetClosed = null; f?.(); };
   const sheet = (...kids) => { closeSheet(); $('sheet').replaceChildren(h('div', { role: 'dialog' }, ...kids)); $('sheet').hidden = false; };
   $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
-  const top = (title, ...tools) => h('header.in', null, h('button.ico.flip', { onclick: back, ariaLabel: 'رجوع' }, svg('back')), h('h1', null, title), ...tools);
+  const top = (title, ...tools) => h('header.in', null, h('button.ico.flip', { onclick: back, ariaLabel: 'رجوع' }, svg('back')), h('h1', { dir: 'auto' }, title), ...tools);
 
   /* ---------- شريط النبضات: يرسم الإشارة الحقيقية المرسلة ---------- */
   function bars(cv, p, alpha = 1, grow = 1) {
@@ -80,8 +80,9 @@
       const code = k.startsWith('x:') ? d.k.x[k.slice(2)] : d.k[k]; if (!code) throw new Error('هذا الزر غير موجود في الريموت');
       if (!same) d.t = (d.t || 0) ^ 1; // بروتوكولا RC5 وRC6 يميزان الضغطة الجديدة من المطوّلة بهذا البت
       await emit(C.encode(code, d.t, k.startsWith('power') ? 1 : 0)); // إطار ثانٍ للتشغيل: النائم قد يفوته الأول
-    } catch (e) { toast(e.message); throw e; }
+    } catch (e) { toast(netError(e)); throw e; }
   }
+  const netError = e => e.message === 'needcode' ? 'انتهى الاقتران. احذف الجهاز وأضفه من جديد' : e.message;
   const powerKey = (d, on) => d.via === 'net' ? (on === false ? 'power_off' : 'power') : on === false && d.k.power_off ? 'power_off' : on && d.k.power_on ? 'power_on' : d.k.power ? 'power' : d.k.power_off ? 'power_off' : 'power_on';
   async function togglePower(d, on) {
     if (d.type === 'ac') { const s = d.next || d.state; acApply(d, { power: on ?? !s.power }, true); return; }
@@ -141,18 +142,19 @@
       if (!alive || seen.has(f.driver + f.ip)) return; seen.add(f.driver + f.ip);
       const old = devices.find(d => d.via === 'net' && d.cfg.driver === f.driver && (d.cfg.ip === f.ip || f.mac && d.cfg.mac === f.mac));
       if (old && old.cfg.ip !== f.ip) { old.cfg.ip = f.ip; save(); } // غيّر الراوتر عنوانه
-      list.append(h('button', { onclick: () => old ? go(remote, old) : link(f) }, svg(f.type), h('span', null, f.name, h('small', null, old ? 'مضاف من قبل' : f.driver === 'dlna' ? 'الصوت والتشغيل فقط' : f.ip))));
+      list.append(h('button', { onclick: () => old ? go(remote, old) : link(f) }, svg(f.type), h('span', null, f.name, h('small', null, old ? 'مضاف من قبل' : f.driver === 'dlna' ? 'الصوت والتشغيل فقط' : f.driver === 'adb' ? 'طريق بديل (ADB) · ' + f.ip : f.ip))));
     };
     native('discover').then(on => { if (alive) st.textContent = on ? (seen.size ? 'انتهى البحث' : 'لم يُعثر على جهاز ذكي') : 'الهاتف غير متصل بالواي فاي'; }, e => { if (alive) st.textContent = e.message; });
   }
   /** اقتران بجهاز شبكة ثم حفظه */
-  async function link(f) {
+  async function link(f, old) {
     const id = 'n' + Date.now().toString(36); let cfg = { ...f }, open = true;
     const cancel = () => { open = false; window.NATIVE?.drop(id); };
     sheet(h('h2', null, 'الاتصال بـ ' + f.name), h('p', null, 'إن ظهرت رسالة على شاشة التلفاز فاختر «سماح».'), h('button.quiet', { onclick: closeSheet }, 'إلغاء')); sheetClosed = cancel;
     const done = c => {
       if (!open) return; sheetClosed = null; closeSheet();
-      const d = { id, via: 'net', type: f.type, name: c.model && f.name === 'Android TV' ? c.model : f.name, cfg: c }; devices.push(d); save(); toast('أُضيف ' + d.name); swap(remote, d, true);
+      if (old) { window.NATIVE?.drop(old.id); old.id = id; old.cfg = c; save(); toast('تم. جرّب الأزرار الآن'); return swap(remote, old, true); }
+      const d = { id, via: 'net', type: f.type, name: c.model && /^Android( TV)?$/.test(f.name) ? c.model : f.name, cfg: c }; devices.push(d); save(); toast('أُضيف ' + d.name); swap(remote, d, true);
     };
     try { done(await native('connect', id, JSON.stringify(cfg))); } catch (e) {
       if (!open) return;
@@ -250,7 +252,7 @@
   function remote(d, linked) {
     add(top(d.name, h('button.ico', { onclick: () => options(d), ariaLabel: 'خيارات' }, svg('more'))));
     if (d.type === 'ac') return climate(d);
-    if (d.via === 'net' && !linked) native('connect', d.id, JSON.stringify(d.cfg)).then(c => { d.cfg = c; save(); }, e => toast(e.message === 'needcode' ? 'انتهى الاقتران. احذف الجهاز وأضفه من جديد' : e.message));
+    if (d.via === 'net' && !linked) native('connect', d.id, JSON.stringify(d.cfg)).then(c => { d.cfg = c; save(); }, e => toast(netError(e)));
     const any = (...k) => k.some(x => has(d, x)), K = (k, label, icon, cls = '.k') => key(d, k, cls, label, icon && I[icon] ? svg(icon) : icon || label);
     const grid = d.type !== 'fan' && d.type !== 'light';
     const pw = h('button.k.pow', { ariaLabel: 'تشغيل أو إطفاء', onclick: () => togglePower(d).catch(() => {}) }, svg('power'));
@@ -265,7 +267,7 @@
       if (any('red', 'green', 'yellow', 'blue')) add(h('div.cols', null, ...[['red', 'أحمر', '#e5484d'], ['green', 'أخضر', '#4caf6a'], ['yellow', 'أصفر', '#f2c744'], ['blue', 'أزرق', '#4a86e8']].map(([k, n, c]) => key(d, k, '', n, h('i', { style: 'background:' + c })))));
     }
     const MORE = { youtube: 'YouTube', netflix: 'Netflix', list: 'القنوات', fav: 'المفضلة', radio: 'راديو', sub: 'الترجمة', audio: 'لغة الصوت', text: 'تيليتكست', aspect: 'حجم الصورة', sleep: 'مؤقت النوم', timer: 'مؤقت', rec: 'تسجيل', prev: 'السابق', next: 'التالي', eject: 'إخراج', freeze: 'تجميد', hdmi1: 'HDMI 1', hdmi2: 'HDMI 2', usb: 'USB', power_on: 'تشغيل', power_off: 'إطفاء' };
-    const NET = { androidtv: 'youtube netflix sub audio', samsung: 'youtube netflix list sub aspect sleep', webos: 'youtube netflix list sub aspect', roku: 'youtube netflix', enigma2: 'list radio sub audio text rec' };
+    const NET = { androidtv: 'youtube netflix sub audio', adb: 'youtube netflix sub audio', samsung: 'youtube netflix list sub aspect sleep', webos: 'youtube netflix list sub aspect', roku: 'youtube netflix', enigma2: 'list radio sub audio text rec' };
     if (!grid) Object.assign(MORE, { 'vol+': 'أقوى +', 'vol-': 'أضعف −', mute: 'كتم', up: 'أعلى', down: 'أسفل', left: 'يسار', right: 'يمين', ok: 'موافق', menu: 'القائمة', red: 'أحمر', green: 'أخضر', blue: 'أزرق', yellow: 'أصفر', play: 'تشغيل', pause: 'توقف', stop: 'إيقاف', input: 'المصدر', back: 'رجوع', home: 'الرئيسية', info: 'معلومات', ...Object.fromEntries([...'0123456789'].map(n => [n, n])) });
     const more = (d.via === 'net' ? (NET[d.cfg.driver] || '').split(' ').filter(Boolean) : Object.keys(MORE).filter(k => d.k[k])).map(k => key(d, k, '.k', MORE[k], MORE[k]));
     const extra = Object.keys(d.k?.x || {}).map(n => key(d, 'x:' + n, '.k', n, h('bdi', null, n)));
@@ -278,8 +280,19 @@
     del.onclick = () => { if (!sure) { sure = true; del.textContent = 'اضغط مرة ثانية للحذف'; return; } window.NATIVE?.drop(d.id); if (d.off) native('timer', d.id, 0, 38000, '').catch(() => {}); devices = devices.filter(x => x !== d); save(); sheetClosed = null; stack.length = 1; draw(); };
     const alts = d.alts?.length > 1 && h('button.quiet', { onclick: () => { d.alt = (d.alt + 1) % d.alts.length; d.k = d.alts[d.alt]; save(); draw(); toast(`النموذج ${d.alt + 1} من ${d.alts.length}`); } }, `أزرار لا تعمل؟ جرّب نموذجاً آخر (${d.alt + 1} من ${d.alts.length})`);
     const fix = d.type === 'ac' && h('button.quiet', { onclick: () => { d.state = { ...d.state, power: !d.state.power }; save(); draw(); } }, d.state.power ? 'المكيف مطفأ فعلاً؟ صحّح الحالة' : 'المكيف يعمل فعلاً؟ صحّح الحالة');
-    sheet(h('h2', null, 'خيارات'), inp, d.via === 'ir' && h('button.quiet', { onclick: () => timers(d) }, d.off > Date.now() ? 'مؤقت الإطفاء: ' + new Date(d.off).toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' }) : 'مؤقت الإطفاء'), alts, fix, del, h('button.main', { onclick: closeSheet }, 'تم'));
+    const st = d.via === 'net' && h('p', { dir: 'auto' }, d.cfg.ip), help = d.via === 'net' && /^(androidtv|adb)$/.test(d.cfg.driver) && h('button.quiet', { onclick: () => { closeSheet(); repair(d); } }, 'الأزرار لا تعمل؟');
+    if (st) native('status', d.id).then(x => { st.textContent = d.cfg.ip + ' · ' + x; }, () => {});
+    sheet(h('h2', null, 'خيارات'), inp, st, help, d.via === 'ir' && h('button.quiet', { onclick: () => timers(d) }, d.off > Date.now() ? 'مؤقت الإطفاء: ' + new Date(d.off).toLocaleTimeString('ar-DZ', { hour: '2-digit', minute: '2-digit' }) : 'مؤقت الإطفاء'), alts, fix, del, h('button.main', { onclick: closeSheet }, 'تم'));
     sheetClosed = () => { const n = inp.value.trim(); if (n && n !== d.name) { d.name = n; save(); const t = view.querySelector('h1'); if (t) t.textContent = n; } };
+  }
+  /** جهاز أندرويد مقترن لكن أزراره لا تعمل */
+  function repair(d) {
+    const to = driver => link({ driver, ip: d.cfg.ip, name: d.name, type: d.type }, d);
+    if (d.cfg.driver === 'adb') return sheet(h('h2', null, 'طريق التحكم'), h('p', null, 'تستعمل الآن الطريق البديل (ADB).'), h('button.main', { onclick: () => to('androidtv') }, 'ارجع إلى الطريق العادي'), h('button.quiet', { onclick: closeSheet }, 'إغلاق'));
+    sheet(h('h2', null, 'الأزرار لا تعمل؟'),
+      h('p', null, 'على الجهاز نفسه وبريموته الأصلي: الإعدادات، ثم «حول»، واضغط 7 مرات على «رقم الإصدار». ثم افتح «خيارات المطور» وفعّل «تصحيح أخطاء USB» وكل ما فيه «عبر الشبكة».'),
+      h('p', null, 'بعدها اضغط الزر هنا، واختر «سماح دائماً» حين تظهر الرسالة على الشاشة.'),
+      h('button.main', { onclick: () => to('adb') }, 'جرّب الطريق البديل'), h('button.quiet', { onclick: closeSheet }, 'إغلاق'));
   }
   function timers(d) {
     const set = async min => {

@@ -21,7 +21,7 @@ import org.json.JSONObject;
 /** كل ما يعمل بـ Android TV و Google TV: Sony و TCL و Philips و Xiaomi وأجهزة الأندرويد بوكس. بروتوكول Remote v2. */
 final class AndroidTv extends Driver {
     static final int REMOTE = 6466, PAIR = 6467;
-    private static final Map<String, String> K = map("power=26 power_on=224 power_off=223 vol+=24 vol-=25 mute=164 ch+=166 ch-=167 up=19 down=20 left=21 right=22 ok=23 menu=82 home=3 back=4 exit=4 info=165 input=178 guide=172 last=229 red=183 green=184 yellow=185 blue=186 play=126 pause=127 stop=86 rew=89 ff=90 rec=130 next=87 prev=88 sub=175 audio=222 text=233 radio=232"
+    static final Map<String, String> K = map("power=26 power_on=224 power_off=223 vol+=24 vol-=25 mute=164 ch+=166 ch-=167 up=19 down=20 left=21 right=22 ok=23 menu=82 home=3 back=4 exit=4 info=165 input=178 guide=172 last=229 red=183 green=184 yellow=185 blue=186 play=126 pause=127 stop=86 rew=89 ff=90 rec=130 next=87 prev=88 sub=175 audio=222 text=233 radio=232"
         + " 0=7 1=8 2=9 3=10 4=11 5=12 6=13 7=14 8=15 9=16");
     private static final int FEATURES = 1 | 2 | 32 | 64 | 512; // نبض، أزرار، طاقة، صوت، روابط تطبيقات
     private final Identity me;
@@ -43,10 +43,10 @@ final class AndroidTv extends Driver {
         // التلفاز الذي لا يعرف شهادتنا يقطع المصافحة أو يقطع بعدها مباشرة
         try { s = Net.tls(ip, REMOTE, 5000, me.keys); } catch (SSLException | java.io.EOFException e) { throw new Refused(); } catch (java.net.SocketException e) { if (e instanceof java.net.ConnectException) throw e; throw new Refused(); }
         CountDownLatch ready = new CountDownLatch(1); boolean[] ok = { false };
-        sock = s; s.setSoTimeout(0);
+        sock = s; s.setSoTimeout(16000); started = false; error = null; // الجهاز ينبض كل 5 ثوان، فالصمت يعني اتصالاً ميتاً
         Thread t = new Thread(() -> { try { loop(s, () -> { ok[0] = true; ready.countDown(); }); } catch (IOException ignored) { } finally { shut(s); if (sock == s) sock = null; ready.countDown(); } }, "androidtv");
         t.setDaemon(true); t.start();
-        try { if (!ready.await(8, TimeUnit.SECONDS)) { shut(s); throw new SocketTimeoutException("التلفاز لا يرد"); } } catch (InterruptedException e) { shut(s); throw new IOException(e); }
+        try { if (!ready.await(4, TimeUnit.SECONDS) && !(ok[0] = started) && !ready.await(4, TimeUnit.SECONDS)) { shut(s); throw new SocketTimeoutException("التلفاز لا يرد"); } } catch (InterruptedException e) { shut(s); throw new IOException(e); }
         if (!ok[0]) throw new Refused();
     }
     private void loop(SSLSocket s, Runnable ready) throws IOException {
@@ -57,25 +57,32 @@ final class AndroidTv extends Driver {
                 case 1: {
                     byte[] d = Proto.Reader.find(r.bytes, 2), model = d == null ? null : Proto.Reader.find(d, 1);
                     if (model != null) try { cfg.put("model", new String(model, java.nio.charset.StandardCharsets.UTF_8)); } catch (JSONException ignored) { }
-                    long sup = Proto.Reader.findNum(r.bytes, 1); active = (int) (sup == 0 ? FEATURES : sup & FEATURES);
+                    long sup = Proto.Reader.findNum(r.bytes, 1); offered = sup; active = (int) (sup == 0 ? FEATURES : sup & FEATURES);
                     write(s, new Proto().msg(1, new Proto().num(1, active).msg(2, new Proto().num(3, 1).str(4, "1").str(5, "atvremote").str(6, "1.0.0"))));
                     break;
                 }
-                case 2: write(s, new Proto().msg(2, new Proto().num(1, active))); ready.run(); break;
+                case 2: write(s, new Proto().msg(2, new Proto().num(1, active))); started = true; break;
+                case 3: error = "رفض الجهاز الزر السابق"; refused++; break;
+                case 50: if (sent > 0) volume = true; break;
                 case 8: write(s, new Proto().msg(9, new Proto().num(1, Proto.Reader.findNum(r.bytes, 1)))); break;
                 case 40: ready.run(); break;
                 default: break;
             }
         }
     }
-    private int active = FEATURES;
+    private volatile int active = FEATURES, sent, refused; private volatile long offered; private volatile boolean started, volume; private volatile String error;
     private synchronized void write(SSLSocket s, Proto p) throws IOException { s.getOutputStream().write(p.framed()); s.getOutputStream().flush(); }
 
     @Override public void key(String k) throws IOException {
         SSLSocket s = sock; if (s == null) throw new IOException("غير متصل");
+        if ((active & 2) == 0) throw new Final("خدمة التحكم في الجهاز لا تقبل الأزرار. افتح الخيارات ثم «الأزرار لا تعمل؟»");
+        String bad = error; error = null; if (bad != null) throw new Final(bad);
         if (k.equals("youtube") || k.equals("netflix")) { write(s, new Proto().msg(90, new Proto().str(1, k.equals("youtube") ? "https://www.youtube.com" : "https://www.netflix.com/title"))); return; }
         String c = K.get(k); if (c == null) throw unsupported();
-        write(s, new Proto().msg(10, new Proto().num(1, Integer.parseInt(c)).num(2, 3)));
+        write(s, new Proto().msg(10, new Proto().num(1, Integer.parseInt(c)).num(2, 3))); sent++;
+    }
+    @Override public String status() {
+        return "Android TV · " + (sock != null ? "متصل" : "غير متصل") + " · الميزات " + offered + " · أُرسل " + sent + (refused > 0 ? " · رُفض " + refused : "") + (volume ? " · الصوت يستجيب" : "");
     }
 
     /* الاقتران: التلفاز يعرض رمزاً من ستة أحرف، أوله بصمة للتحقق وباقيه السر المشترك */

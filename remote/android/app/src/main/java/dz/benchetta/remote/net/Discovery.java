@@ -76,8 +76,9 @@ public final class Discovery {
         if (opens(ip, 3000)) try { if (Net.get(ip, 3000, "/", 1500).trim().equals("Hello world")) add("webos", ip, "LG webOS", "tv"); } catch (IOException ignored) { }
         if (opens(ip, 3001) && !seen.contains("webos" + ip)) try { new Ws("wss://" + ip + ":3001/", 2500).close(); add("webos", ip, "LG webOS", "tv"); } catch (IOException ignored) { }
         if (opens(ip, AndroidTv.REMOTE) && opens(ip, AndroidTv.PAIR)) add("androidtv", ip, "Android TV", "tv");
+        if (opens(ip, Adb.PORT) && Adb.speaks(ip)) add("adb", ip, "Android", "tv");
         if (opens(ip, 55000)) try { String x = Net.get(ip, 55000, "/nrc/ddd.xml", 2000); if (x.contains("anasonic")) add("viera", ip, Net.tag(x, "friendlyName"), "tv"); } catch (IOException ignored) { }
-        if (opens(ip, 80)) try { String x = Net.get(ip, 80, "/web/about", 2000); if (x.contains("e2")) { String n = Net.tag(x, "e2model"); add("enigma2", ip, n.isEmpty() ? "Enigma2" : n, "sat"); } } catch (IOException ignored) { }
+        if (opens(ip, 80)) try { String x = Net.get(ip, 80, "/web/about", 2000); if (x.contains("<e2about")) { String n = Net.tag(x, "e2model"); add("enigma2", ip, n.isEmpty() ? "Enigma2" : n, "sat"); } } catch (IOException ignored) { }
     }
     private void samsung(String ip) {
         try { JSONObject d = new JSONObject(Net.get(ip, 8001, "/api/v2/", 2000)).optJSONObject("device"); if (d != null) add("samsung", ip, d.optString("name", "Samsung").replace("&quot;", "\""), "tv", "mac", d.optString("wifiMac")); }

@@ -20,7 +20,7 @@ h1{font-size:30px;line-height:1.25;font-weight:700;letter-spacing:-.3px}
 h2{font-size:17px;font-weight:600}
 p{color:var(--dim);max-width:60ch}
 header{display:flex;align-items:center;gap:10px;min-height:48px}
-header h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header h1{flex:1;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header.in h1{font-size:21px}
 .ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none}
 .ico:active{background:var(--key)}
