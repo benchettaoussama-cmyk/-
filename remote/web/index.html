@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>المتحكّم</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="pulse" aria-hidden="true"></canvas>
+<main id="view"></main>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="codec.js"></script>
+<script src="core.js"></script>
+<script src="ircore.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

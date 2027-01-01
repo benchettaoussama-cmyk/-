@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dz.benchetta.remote'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'dz.benchetta.remote'
+        minSdk 23
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
+        versionName '1.0.0'
+    }
+    // مفتاح النشر يُمرَّر من البيئة ولا يُحفظ في المستودع؛ بدونه يُستعمل مفتاح التجربة
+    signingConfigs {
+        release {
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile file(System.getenv('KEYSTORE_FILE'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303' // أندرويد يوفرها على الجهاز
+}
+
+// الواجهة وقاعدة الأكواد: نسخة من مجلد web داخل التطبيق
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from('../../web')
+    into layout.buildDirectory.dir('web/www')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('web'))
+tasks.named('preBuild') { dependsOn copyWeb }

@@ -1,0 +1,129 @@
+/* IBM Plex Sans Arabic (OFL) */
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Plex;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-sans-arabic-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Plex;font-weight:600;font-display:swap;src:url(fonts/ibm-plex-sans-arabic-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Plex;font-weight:700;font-display:swap;src:url(fonts/ibm-plex-sans-arabic-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+:root{--ground:#17130f;--panel:#211b15;--key:#2f271f;--key-hi:#3d3329;--line:#3a3027;--ink:#f6ede2;--dim:#b3a394;--ir:#ff5b3a;--ir-ink:#1d0904;--cool:#86d3ea;--heat:#ffb04a;--tone:var(--ir)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--ground);color:var(--ink);font:400 16px/1.55 Plex,system-ui,sans-serif;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;touch-action:manipulation;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:24px;height:24px}
+[hidden]{display:none!important}
+#pulse{position:fixed;inset:0 0 auto 0;width:100%;height:10px;z-index:5;pointer-events:none}
+#view{max-width:520px;min-height:100%;margin:auto;padding:22px 18px 28px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:30px;line-height:1.25;font-weight:700;letter-spacing:-.3px}
+h2{font-size:17px;font-weight:600}
+p{color:var(--dim);max-width:60ch}
+header{display:flex;align-items:center;gap:10px;min-height:48px}
+header h1{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header.in h1{font-size:21px}
+.ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none}
+.ico:active{background:var(--key)}
+.flip svg{transform:scaleX(-1)}
+.main{background:var(--ir);color:var(--ir-ink);font-weight:700;font-size:18px;border-radius:18px;min-height:60px;padding:10px 22px;width:100%}
+.main:active{filter:brightness(1.12)}
+.quiet{background:var(--key);border-radius:16px;min-height:52px;padding:8px 18px;font-weight:600;width:100%}
+.quiet:active{background:var(--key-hi)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.push{margin-top:auto}
+.note{border-inline-start:3px solid var(--tone);padding:2px 14px;color:var(--dim)}
+.note b{color:var(--ink);font-weight:600;display:block}
+
+/* الرئيسية */
+.empty{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding-bottom:20px}
+.empty h1{font-size:38px}
+.dev{background:var(--panel);border-radius:22px;padding:14px;display:flex;align-items:center;gap:12px}
+.dev .open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:start;min-height:56px}
+.dev .open>svg{width:30px;height:30px;color:var(--dim);flex:none}
+.dev b{display:block;font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev small{color:var(--dim);font-size:14px}
+.dev .open span{min-width:0}
+.k{background:var(--key);border-radius:16px;min-width:52px;min-height:52px;display:grid;place-items:center;font-weight:600;font-size:17px}
+.k:active,.k.hit{background:var(--tone);color:var(--ir-ink)}
+.k:disabled{opacity:.28}.k:disabled:active{background:var(--key);color:inherit}
+.k.pow{color:var(--ir)}.k.pow:active,.k.pow.on{background:var(--ir);color:var(--ir-ink)}
+
+/* اختيار النوع */
+.types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.types button{background:var(--panel);border-radius:20px;min-height:92px;padding:14px;text-align:start;font-weight:600;display:flex;flex-direction:column;justify-content:space-between;gap:10px}
+.types button:active{background:var(--key-hi)}
+.types button:nth-child(-n+2){background:var(--key);min-height:124px;font-size:20px}
+.types button:nth-child(-n+2) svg{width:38px;height:38px}
+.types svg{color:var(--ir);width:28px;height:28px}
+.types :disabled{opacity:.4}
+.list{display:flex;flex-direction:column}
+.list button{min-height:56px;text-align:start;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);width:100%;padding:8px 2px}
+.list button:active{background:var(--key)}
+.list small{display:block;color:var(--dim);font-size:14px}
+.sect{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px}
+.sect small{color:var(--dim)}
+
+/* البحث: شريط النبضات الحقيقي للإشارة الجارية */
+.stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;min-height:250px}
+.stage canvas{width:100%;height:170px;display:block}
+.stage .who{min-height:54px;text-align:center}
+.stage .who b{display:block;font-size:24px;font-weight:700;line-height:1.3}
+.stage .who span{color:var(--dim)}
+.bar{height:4px;border-radius:2px;background:var(--key);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ir);transform-origin:right;transform:scaleX(0);transition:transform .2s linear}
+.yes{min-height:96px;border-radius:26px;font-size:25px}
+.seg{display:flex;background:var(--panel);border-radius:16px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:48px;border-radius:13px;font-weight:600;color:var(--dim);font-size:15px;padding:4px 6px}
+.seg button[aria-pressed=true]{background:var(--key-hi);color:var(--ink)}
+.ac .seg button[aria-pressed=true]{background:var(--tone);color:#14110d}
+.pick{background:var(--panel);border-radius:16px;min-height:58px;padding:8px 16px;width:100%;display:flex;align-items:center;justify-content:space-between;text-align:start}
+.pick small{color:var(--dim);display:block;font-size:14px}.pick b{font-weight:600}
+input[type=text],input[type=search]{background:var(--panel);border:1px solid var(--line);border-radius:16px;min-height:56px;padding:8px 16px;width:100%;user-select:text;-webkit-user-select:text}
+input.code{font-size:34px;letter-spacing:10px;text-align:center;direction:ltr;text-transform:uppercase;font-weight:700}
+
+/* الريموت */
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.nav{display:grid;grid-template-columns:64px 1fr 64px;gap:14px;direction:ltr;align-items:stretch}
+.rock{background:var(--key);border-radius:24px;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;text-align:center;overflow:hidden}
+.rock button{min-height:68px;font-size:28px;font-weight:600;display:grid;place-items:center}
+.rock button:active,.rock button.hit{background:var(--tone);color:var(--ir-ink)}
+.rock button:disabled{opacity:.28}
+.rock span{color:var(--dim);font-size:14px}
+.dpad{position:relative;aspect-ratio:1;border-radius:50%;background:var(--key);overflow:hidden;max-width:250px;width:100%;margin:auto;transform:rotate(45deg);display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.dpad button{background:var(--key);display:grid;place-items:center}
+.dpad button:active,.dpad button.hit{background:var(--tone);color:var(--ir-ink)}
+.dpad button svg{transform:rotate(-45deg);width:28px;height:28px}
+.dpad :disabled>*{opacity:.28}
+.dpad .ok{position:absolute;inset:31%;border-radius:50%;background:var(--ground);font-weight:700;font-size:19px}
+.dpad .ok span{transform:rotate(-45deg)}
+.num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr}
+.num .k{min-height:54px;font-size:22px}
+.media{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;direction:ltr}
+.media .k{min-width:0}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;direction:ltr}
+.cols button{min-height:48px;display:grid;place-items:center;border-radius:14px}
+.cols i{width:100%;height:14px;border-radius:7px}
+.cols button:active i,.cols .hit i{height:30px;border-radius:12px}.cols :disabled{opacity:.25}
+.x{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.x .k{font-size:14px;padding:6px;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+
+/* المكيف */
+.ac{transition:opacity .3s}
+.dial{position:relative;width:min(100%,330px);margin:0 auto;touch-action:none}
+.dial svg{width:100%;height:auto;stroke-width:16}
+.dial .tr{stroke:var(--key)}.dial .on{stroke:var(--tone);transition:stroke .3s}
+.dial .knob{fill:var(--ink);stroke:var(--ground);stroke-width:5}
+.dial div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.dial strong{font-size:92px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr}
+.dial span{color:var(--tone);font-weight:600;font-size:18px;min-height:28px}
+.off .dial .on{stroke:var(--line)}.off .dial span{color:var(--dim)}.off .dial strong{color:var(--dim)}
+.step{display:grid;grid-template-columns:1fr 76px 1fr;gap:12px;direction:ltr;align-items:center}
+.step .k{min-height:66px;font-size:32px}.step .pow{border-radius:50%;width:76px;height:76px}
+
+#sheet{position:fixed;inset:0;z-index:10;background:#0b0806b8;display:flex;align-items:flex-end;justify-content:center}
+#sheet>div{background:var(--panel);width:100%;max-width:520px;max-height:86%;border-radius:26px 26px 0 0;padding:20px 18px 24px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+#sheet input{background:var(--ground)}
+#toast{position:fixed;inset:20px 18px auto;margin:auto;max-width:484px;background:var(--ink);color:#1a1510;border-radius:16px;padding:13px 18px;font-weight:600;z-index:20;opacity:0;transform:translateY(-12px);transition:.18s;pointer-events:none}
+#toast.on{opacity:1;transform:none}
+@media (max-width:350px){.nav{grid-template-columns:54px 1fr 54px;gap:8px}.dial strong{font-size:72px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
